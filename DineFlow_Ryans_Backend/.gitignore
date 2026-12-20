@@ -1,0 +1,12 @@
+node_modules/
+**/node_modules/
+.env
+.env.*
+!.env.example
+uploads/
+**/uploads/
+dist/
+**/dist/
+*.log
+*.zip
+DEMO_ACCOUNTS.md

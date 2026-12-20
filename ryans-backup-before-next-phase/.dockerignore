@@ -1,0 +1,11 @@
+node_modules
+fontend/vite/node_modules
+fontend/vite/dist
+.git
+.env
+.env.*
+!.env.example
+uploads
+coverage
+test
+*.log

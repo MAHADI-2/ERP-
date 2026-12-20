@@ -1,0 +1,1087 @@
+import crypto from "crypto";
+import mongoose from "mongoose";
+import Order from "../model/Order.js";
+import Product from "../model/Product.js";
+import ProductVariant from "../model/ProductVariant.js";
+import Inventory from "../model/Inventory.js";
+import InventoryReservation from "../model/InventoryReservation.js";
+import StockMovement from "../model/StockMovement.js";
+import OrderStatusHistory from "../model/OrderStatusHistory.js";
+import FinancialTransaction from "../model/FinancialTransaction.js";
+import CouponRedemption from "../model/CouponRedemption.js";
+import Coupon from "../model/Coupon.js";
+import User from "../model/User.js";
+import Warehouse from "../model/Warehouse.js";
+import Division from "../model/Division.js";
+import District from "../model/District.js";
+import AppError from "../utils/AppError.js";
+import { effectivePrice } from "../utils/pricing.js";
+import * as pricingService from "../PricingService&controller/pricingService.js";
+import * as cartService from "../CartService&controller/cartService.js";
+import { getSettingValue } from "../utils/systemSettings.js";
+import * as couponService from "../CouponService&controller/couponService.js";
+import * as emiService from "../EMIService&controller/emiService.js";
+import * as warrantyService from "../WarrantyService&controller/warrantyService.js";
+import { sendMail } from "../utils/mailer.js";
+import { auditLog } from "../utils/auditLogger.js";
+import { employeeWarehouseFilter, assertWarehouseAccess } from "../utils/employeeRegionAccess.js";
+import PaymentTransaction from "../model/PaymentTransaction.js";
+import { withTransaction } from "../utils/transaction.js";
+import SystemSetting from "../model/SystemSetting.js";
+import Refund from "../model/Refund.js";
+import * as refundService from "../RefundService&controller/refundService.js";
+
+const orderNo = () => "RYN-" + Date.now().toString(36).toUpperCase() + crypto.randomBytes(2).toString("hex").toUpperCase();
+
+// Shipping pricing comes from ShippingZone / SystemSettings through the single
+// pricing service (no hardcoded constants here).
+const shippingFeeFor = async (address, subtotal, session) =>
+  pricingService.getShippingFee(
+    { district: address.district, city: address.city, division: address.division },
+    subtotal,
+    session
+  );
+
+const toNumberOrZero = (value) => {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+
+const buildItems = async (raw) => {
+  const products = await Product.find({ _id: { $in: raw.map((i) => i.product) }, isActive: true });
+  const map = new Map(products.map((p) => [String(p._id), p]));
+  const variantIds = raw.map((r) => r.productVariant).filter(Boolean);
+  const variants = variantIds.length ? await ProductVariant.find({ _id: { $in: variantIds } }) : [];
+  const variantMap = new Map(variants.map((v) => [String(v._id), v]));
+  return raw.map((r) => {
+    const p = map.get(String(r.product));
+    if (!p) throw new AppError("A product in your order is no longer available", 404);
+    const qty = Number(r.qty);
+    if (!Number.isSafeInteger(qty) || qty < 1) {
+      throw new AppError("Product quantities must be positive whole numbers", 400);
+    }
+    const variant = r.productVariant ? variantMap.get(String(r.productVariant)) : null;
+    if (r.productVariant && !variant) throw new AppError(`Product variant ${r.productVariant} not found`, 404);
+    const specs = p.specs instanceof Map ? Object.fromEntries(p.specs) : p.specs || {};
+    if (variant && variant.isActive === false) {
+      throw new AppError(`Variant ${variant.name} is no longer available`, 409);
+    }
+    return {
+      product: p._id,
+      productVariant: variant ? variant._id : undefined,
+      name: variant ? `${p.name} - ${variant.name}` : p.name,
+      image: p.images?.[0] || "",
+      model: specs.Model || specs["Model Number"] || specs.Variant || p.productCode || "",
+      sku: variant ? variant.sku : (p.sku || ""),
+      specs, brand: p.brand, category: p.category,
+      price: toNumberOrZero(variant ? variant.price : effectivePrice(p)),
+      purchaseCost: toNumberOrZero(variant ? variant.purchaseCost : p.purchaseCost),
+      qty,
+      warrantyMonths: Number(p.warrantyMonths) || 0,
+      _emi: p.emiAvailable,
+    };
+  });
+};
+
+// Resolve the fulfillment warehouse from the shipping address (division/district).
+const resolveWarehouse = async (address) => {
+  const divisionName = String(address.division || "").trim();
+  const districtName = String(address.district || address.city || "").trim();
+  let warehouse = null;
+  if (divisionName || districtName) {
+    const division = divisionName ? await Division.findOne({ name: new RegExp(`^${divisionName}$`, "i"), isActive: true }).lean() : null;
+    let district = null;
+    if (districtName && division) {
+      district = await District.findOne({ name: new RegExp(`^${districtName}$`, "i"), division: division._id, isActive: true }).lean();
+    }
+    if (district) {
+      warehouse = await Warehouse.findOne({ district: district._id, isActive: true }).lean();
+    }
+    if (!warehouse && division) {
+      warehouse = await Warehouse.findOne({ division: division._id, isActive: true }).lean();
+    }
+  }
+  if (!warehouse) {
+    warehouse = await Warehouse.findOne({ isActive: true }).lean();
+  }
+  return warehouse;
+};
+
+const aggregateItems = (items) => {
+  const grouped = new Map();
+  for (const item of items) {
+    const key = `${String(item.product)}:${String(item.productVariant || "")}`;
+    const current = grouped.get(key);
+    if (current) current.qty += item.qty;
+    else grouped.set(key, { ...item });
+  }
+  return [...grouped.values()];
+};
+
+const recordStatusHistory = async (session, order, { status, note, employee, at = new Date() }) => {
+  await OrderStatusHistory.create([{
+    order: order._id,
+    status,
+    note,
+    actor: employee?._id,
+    actorName: employee?.name,
+    occurredAt: at,
+  }], { session });
+};
+
+// Inventory is the single source of truth (B9). Product.stock is a derived
+// catalogue counter and is updated in the same transaction, but a missing /
+// inconsistent catalogue counter must never block a sale.
+const decrementProductStock = async (session, productId, qty) => {
+  const result = await Product.updateOne(
+    { _id: productId, stock: { $gte: qty } },
+    { $inc: { stock: -qty } },
+    { session }
+  );
+  if (!result.modifiedCount) {
+    // Derive from inventory instead of failing the sale.
+    await deriveProductStock(session, productId);
+  }
+};
+
+const incrementProductStock = async (session, productId, qty) => {
+  const result = await Product.updateOne({ _id: productId }, { $inc: { stock: qty } }, { session });
+  if (!result.matchedCount) throw new AppError("Product no longer exists", 409);
+};
+
+/**
+ * Recomputes Product.stock from the inventory ledger (single source of truth).
+ * stock = SUM(physicalStock - inTransitStock) over every warehouse.
+ */
+export const deriveProductStock = async (session, productId) => {
+  const rows = await Inventory.aggregate([
+    { $match: { product: new mongoose.Types.ObjectId(String(productId)) } },
+    {
+      $group: {
+        _id: null,
+        physical: { $sum: { $convert: { input: "$physicalStock", to: "double", onError: 0, onNull: 0 } } },
+        reserved: { $sum: { $convert: { input: "$reservedStock", to: "double", onError: 0, onNull: 0 } } },
+        inTransit: { $sum: { $convert: { input: "$inTransitStock", to: "double", onError: 0, onNull: 0 } } },
+      },
+    },
+  ]).session(session || null);
+  const row = rows[0] || { physical: 0, reserved: 0, inTransit: 0 };
+  const derived = Math.max(0, Math.round(row.physical - row.inTransit));
+  await Product.updateOne({ _id: productId }, { $set: { stock: derived } }, { session });
+  return { derived, physical: row.physical, reserved: row.reserved, inTransit: row.inTransit };
+};
+
+const reservationFilter = (orderId, item, warehouseId) => ({
+  order: orderId,
+  product: item.product,
+  productVariant: item.productVariant || null,
+  warehouse: warehouseId,
+});
+
+const reserveStock = async (session, items, warehouseId, order) => {
+  for (const item of aggregateItems(items)) {
+    // Idempotent: a retried checkout must not double-reserve.
+    const existing = await InventoryReservation.findOne(reservationFilter(order._id, item, warehouseId)).session(session);
+    if (existing) {
+      if (existing.status === "reserved") continue;
+      throw new AppError(`${item.name}: reservation was already finalized`, 409);
+    }
+
+    // Ensure inventory record exists with initial stock from product
+    const prod = await Product.findById(item.product).session(session);
+    await Inventory.findOneAndUpdate(
+      { product: item.product, productVariant: item.productVariant || null, warehouse: warehouseId },
+      {
+        $setOnInsert: {
+          physicalStock: prod?.stock ?? 0,
+          reservedStock: 0,
+          inTransitStock: 0,
+          damagedStock: 0,
+        },
+      },
+      { upsert: true, session }
+    );
+
+    // Atomic conditional reservation: concurrent last-unit purchases cannot
+    // both succeed because the filter re-checks the counters.
+    const changed = await Inventory.updateOne(
+      {
+        product: item.product,
+        productVariant: item.productVariant || null,
+        warehouse: warehouseId,
+        $expr: {
+          $gte: [
+            {
+              $subtract: [
+                { $subtract: ["$physicalStock", "$reservedStock"] },
+                { $ifNull: ["$inTransitStock", 0] },
+              ],
+            },
+            item.qty,
+          ],
+        },
+      },
+      { $inc: { reservedStock: item.qty } },
+      { session }
+    );
+    if (!changed.modifiedCount) {
+      const inventory = await Inventory.findOne({
+        product: item.product,
+        productVariant: item.productVariant || null,
+        warehouse: warehouseId,
+      }).session(session);
+      if (!inventory) throw new AppError(`No inventory record for ${item.name} in the fulfillment warehouse`, 409);
+      const available = inventory.physicalStock - inventory.reservedStock - inventory.inTransitStock;
+      throw new AppError(`${item.name}: only ${Math.max(available, 0)} available in the fulfillment warehouse`, 409);
+    }
+
+    const inventoryAfter = await Inventory.findOne({
+      product: item.product,
+      productVariant: item.productVariant || null,
+      warehouse: warehouseId,
+    }).session(session);
+    const previousAvailable = inventoryAfter.availableStock + item.qty;
+
+    // Only variant-linked products keep their own variant counter; a
+    // variant-aware inventory row must never touch the parent variant stock.
+    if (item.productVariant) {
+      await ProductVariant.updateOne(
+        { _id: item.productVariant, stock: { $gte: item.qty } },
+        { $inc: { stock: -item.qty } },
+        { session }
+      );
+    }
+    await decrementProductStock(session, item.product, item.qty);
+
+    const referenceKey = `${order._id}:${item.product}:${String(item.productVariant || "")}:${warehouseId}`;
+    await InventoryReservation.create([{
+      order: order._id,
+      referenceType: "order",
+      referenceId: order._id,
+      product: item.product,
+      productVariant: item.productVariant || null,
+      warehouse: warehouseId,
+      quantity: item.qty,
+      referenceKey,
+    }], { session });
+    await StockMovement.create([{
+      product: item.product,
+      productVariant: item.productVariant || null,
+      warehouse: warehouseId,
+      previousQuantity: previousAvailable,
+      changedQuantity: -item.qty,
+      newQuantity: previousAvailable - item.qty,
+      operation: "order-reserve",
+      referenceType: "order",
+      referenceId: order._id,
+      referenceNumber: order.orderNumber,
+      idempotencyKey: `${referenceKey}:reserve`,
+      reason: `Order reservation ${item.qty} x ${item.name}`,
+    }], { session });
+  }
+};
+
+/**
+ * Reserve stock for an order that was created under the "on_payment" stock
+ * policy (stock reserved when payment is confirmed, not at order creation).
+ * Idempotent: returns skipped=true when stock is already reserved.
+ */
+export const reserveOrderStock = async (session, order, warehouseId) => {
+  if (order.stockReserved) return { reserved: 0, skipped: true };
+  const items = order.items.map((it) => ({
+    product: it.product,
+    productVariant: it.productVariant,
+    qty: it.qty,
+    name: it.name,
+  }));
+  await reserveStock(session, items, warehouseId, order);
+  order.stockReserved = true;
+  await order.save({ session });
+  return { reserved: items.length, skipped: false };
+};
+
+// Release reserved stock for an order (cancellation / failed / expired payment).
+// Idempotent: only reservations still in "reserved" state are released, and a
+// released reservation is never released twice (single atomic claim).
+const releaseReservation = async (session, order, reason = "Order cancelled") => {
+  if (!order.stockReserved) return { released: 0 };
+  const reservations = await InventoryReservation.find({ order: order._id, status: "reserved" }).session(session);
+  if (!reservations.length) {
+    const any = await InventoryReservation.countDocuments({ order: order._id }).session(session);
+    if (!any) throw new AppError("Order reservation is missing; manual inventory reconciliation is required", 409);
+    // Everything was already released or consumed: nothing to do.
+    order.stockReserved = false;
+    return { released: 0 };
+  }
+  let released = 0;
+  for (const reservation of reservations) {
+    const claimed = await InventoryReservation.findOneAndUpdate(
+      { _id: reservation._id, status: "reserved" },
+      { $set: { status: "released", releasedAt: new Date() } },
+      { session, new: false }
+    );
+    if (!claimed) continue; // another instance already released it
+
+    const changed = await Inventory.updateOne(
+      { product: reservation.product, productVariant: reservation.productVariant || null, warehouse: reservation.warehouse },
+      { $inc: { reservedStock: -reservation.quantity } },
+      { session }
+    );
+    if (!changed.modifiedCount) throw new AppError("Reserved inventory record is missing; manual reconciliation is required", 409);
+
+    if (reservation.productVariant) {
+      await ProductVariant.updateOne(
+        { _id: reservation.productVariant },
+        { $inc: { stock: reservation.quantity } },
+        { session }
+      );
+    }
+    await incrementProductStock(session, reservation.product, reservation.quantity);
+
+    const inventory = await Inventory.findOne({
+      product: reservation.product,
+      productVariant: reservation.productVariant || null,
+      warehouse: reservation.warehouse,
+    }).session(session);
+
+    await StockMovement.create([{
+      product: reservation.product,
+      productVariant: reservation.productVariant || null,
+      warehouse: reservation.warehouse,
+      previousQuantity: inventory.availableStock - reservation.quantity,
+      changedQuantity: reservation.quantity,
+      newQuantity: inventory.availableStock,
+      operation: "order-release",
+      referenceType: "order",
+      referenceId: order._id,
+      referenceNumber: order.orderNumber,
+      idempotencyKey: `${reservation.referenceKey}:release`,
+      reason: `${reason}: released ${reservation.quantity}`,
+    }], { session });
+    released += 1;
+  }
+  order.stockReserved = false;
+  return { released };
+};
+
+// Finalize stock deduction on delivery (move reserved -> physical deduction).
+const finalizeStock = async (session, order) => {
+  if (order.stockFinalized || !order.stockReserved) return;
+  const reservations = await InventoryReservation.find({ order: order._id, status: "reserved" }).session(session);
+  if (!reservations.length) throw new AppError("Order reservation is missing; manual inventory reconciliation is required", 409);
+  for (const reservation of reservations) {
+    const inventory = await Inventory.findOne({ product: reservation.product, productVariant: reservation.productVariant || null, warehouse: reservation.warehouse }).session(session);
+    if (!inventory) throw new AppError("Reserved inventory record is missing; manual reconciliation is required", 409);
+    const changed = await Inventory.updateOne(
+      {
+        _id: inventory._id,
+        physicalStock: { $gte: reservation.quantity },
+        reservedStock: { $gte: reservation.quantity },
+      },
+      { $inc: { physicalStock: -reservation.quantity, reservedStock: -reservation.quantity } },
+      { session }
+    );
+    if (!changed.modifiedCount) throw new AppError("Reserved inventory is inconsistent; manual reconciliation is required", 409);
+    await Product.updateOne({ _id: reservation.product }, { $inc: { sold: reservation.quantity } }, { session });
+    await InventoryReservation.updateOne(
+      { _id: reservation._id, status: "reserved" },
+      { $set: { status: "consumed", consumedAt: new Date() } },
+      { session }
+    );
+    await StockMovement.create([{
+      product: reservation.product,
+      productVariant: reservation.productVariant || null,
+      warehouse: reservation.warehouse,
+      previousQuantity: inventory.availableStock + reservation.quantity,
+      changedQuantity: -reservation.quantity,
+      newQuantity: inventory.availableStock,
+      operation: "order-finalize",
+      referenceType: "order",
+      referenceId: order._id,
+      referenceNumber: order.orderNumber,
+      idempotencyKey: `${reservation.referenceKey}:consume`,
+      reason: `Order delivered: finalized ${reservation.quantity}`,
+    }], { session });
+  }
+  order.stockFinalized = true;
+};
+
+const pushHistory = (order, { status, note, employee }) => {
+  order.statusHistory.push({
+    status,
+    note,
+    employee: employee ? employee._id : undefined,
+    employeeName: employee ? employee.name : undefined,
+    at: new Date(),
+  });
+};
+
+// body: { shippingAddress | addressId, paymentMethod, couponCode, emi:{bank,months}, items? (buy-now) , note, idempotencyKey, currency?, exchangeRate? }
+// userId can be null for guest checkout
+export const createOrder = async (userId, body, req = null, { clearCartOnCreate = true } = {}) => {
+  const idempotencyKey = body.idempotencyKey;
+  if (idempotencyKey) {
+    const existing = await Order.findOne({ user: userId, idempotencyKey });
+    if (existing) return existing;
+  }
+
+  const fromCart = !(body.items && body.items.length);
+  let order;
+  try {
+    order = await withTransaction(async (session) => {
+      let user = null;
+      if (userId) {
+        user = await User.findById(userId).session(session);
+        if (!user) throw new AppError("User not found", 404);
+        if (user.isBlocked) throw new AppError("Account is blocked", 403);
+      }
+
+      let address = body.shippingAddress;
+      if (!address && body.addressId) {
+        if (!userId) throw new AppError("Address ID requires authentication", 400);
+        address = user.addresses.id(body.addressId)?.toObject();
+      }
+      if (!address) throw new AppError("Shipping address is required", 400);
+
+      const paymentMethod = body.paymentMethod || "COD";
+      if (!["COD", "ONLINE", "SSLCOMMERZ", "EMI"].includes(paymentMethod)) {
+        throw new AppError("Invalid payment method", 400);
+      }
+
+      // ---- Currency / FX resolution ----
+      const companyId = user?.company || null;
+      const orderCurrency = body.currency || await getSettingValue(companyId, "order.defaultCurrency", "BDT", session);
+      const orderCurrencyUpper = String(orderCurrency || "BDT").toUpperCase();
+      const providedExchangeRate = body.exchangeRate ? Number(body.exchangeRate) : null;
+
+      const rawItems = body.items && body.items.length
+        ? body.items
+        : (await cartService.getCart(userId)).items.map((item) => ({ product: item.product, productVariant: item.productVariant, qty: item.qty }));
+      if (!rawItems.length) throw new AppError("No items to order", 400);
+
+      const items = await buildItems(rawItems);
+
+      // ---- Tax (country/region configured, never hardcoded) ----
+      const orderTax = companyId
+        ? (async () => {
+            const region = await pricingService.resolveRegionIds({
+              division: address.division || null,
+              district: address.district || address.city || null,
+            }, session);
+            return await pricingService.getApplicableTax(
+              {
+                company: companyId,
+                country: address.country || null,
+                division: region.divisionId || undefined,
+                district: region.districtId || undefined,
+              },
+              "all",
+              null,
+              session,
+            );
+          })()
+        : null;
+      const taxSnapshot = orderTax
+        ? { rate: Number(orderTax.value) || 0, type: orderTax.type, isInclusive: Boolean(orderTax.isInclusive), code: orderTax.code }
+        : { rate: 0, type: "percent", isInclusive: false, code: null };
+      const itemsWithTax = items.map((item) => {
+        const base = Number(item.price) * Number(item.qty);
+        const { amount, rate } = pricingService.computeTax(base, taxSnapshot);
+        return { ...item, taxRate: rate, taxAmount: amount, taxInclusive: taxSnapshot.isInclusive };
+      });
+
+      const subtotal = itemsWithTax.reduce((sum, item) => sum + item.price * item.qty, 0);
+      let discount = 0;
+      let couponDoc = null;
+      if (body.couponCode) {
+        const result = await couponService.evaluate(body.couponCode, subtotal, userId);
+        discount = result.discount;
+        couponDoc = result.coupon;
+      }
+
+      const shipping = await shippingFeeFor(address, subtotal, session);
+      const fee = shipping.shippingFee;
+      const totals = pricingService.calculateTotals({ items: itemsWithTax, discount, shippingFee: fee });
+      const total = totals.total;
+      let emi;
+      if (paymentMethod === "EMI") {
+        if (!body.emi) throw new AppError("emi {bank, months} is required", 400);
+        if (itemsWithTax.some((item) => !item._emi)) throw new AppError("Some products are not EMI eligible", 400);
+        emi = emiService.calculate({ price: total, bank: body.emi.bank, months: body.emi.months });
+      }
+
+      const warehouse = await resolveWarehouse(address);
+      if (!warehouse) throw new AppError("No fulfillment warehouse is configured for this address", 409);
+
+      const now = new Date();
+      const initialStatus = {
+        status: "pending",
+        note: "Order placed",
+        employee: req?.user?._id,
+        employeeName: req?.user?.name,
+        at: now,
+      };
+
+      // Stock policy: reserve stock at order creation only if policy is "on_order".
+      // If "on_payment", stock is reserved when payment is confirmed (later).
+      const stockPolicy = companyId ? await getSettingValue(companyId, "stock.policy", "on_order", session) : "on_order";
+      let stockReserved = false;
+
+      const orderData = {
+        _id: new mongoose.Types.ObjectId(),
+        orderNumber: orderNo(),
+        company: companyId || undefined,
+        items: itemsWithTax.map((item) => ({
+          ...item,
+          currency: orderCurrencyUpper,
+          exchangeRate: providedExchangeRate || 1,
+          originalPrice: item.price,
+          displayPrice: item.price * (providedExchangeRate || 1),
+        })),
+        shippingAddress: {
+          ...address,
+          district: address.district || address.city,
+          city: address.district || address.city,
+          division: address.division || address.area,
+        },
+        warehouse: warehouse._id,
+        currency: orderCurrencyUpper,
+        exchangeRate: providedExchangeRate || 1,
+        paymentMethod,
+        paymentStatus: "pending",
+        orderStatus: "pending",
+        subtotal: totals.subtotal,
+        shippingFee: totals.shippingFee,
+        discount: totals.discount,
+        couponCode: couponDoc?.code,
+        total: totals.total,
+        emi: emi && {
+          bank: emi.bank,
+          months: Number(emi.months),
+          monthlyAmount: Number(emi.monthlyAmount) || 0,
+          totalPayable: Number(emi.totalPayable) || 0,
+        },
+        note: body.note,
+        idempotencyKey,
+        statusHistory: [initialStatus],
+        stockReserved: false,
+      };
+
+      if (userId) {
+        orderData.user = userId;
+      }
+
+      const newOrder = new Order(orderData);
+
+      // Reserve stock at order creation only if stock policy is "on_order".
+      if (stockPolicy === "on_order") {
+        await reserveStock(session, items, warehouse._id, newOrder);
+        newOrder.stockReserved = true;
+        stockReserved = true;
+      }
+      await newOrder.save({ session });
+      await recordStatusHistory(session, newOrder, {
+        status: "pending",
+        note: "Order placed",
+        employee: req?.user,
+        at: now,
+      });
+
+      const paymentMethodForAttempt = paymentMethod === "ONLINE" ? "SSLCOMMERZ" : paymentMethod;
+      await PaymentTransaction.create([{
+        order: newOrder._id,
+        user: userId || null,
+        attemptNumber: 1,
+        method: paymentMethodForAttempt,
+        amount: emi?.totalPayable || total,
+        status: "pending",
+      }], { session });
+
+      if (couponDoc) {
+        const couponFilter = { _id: couponDoc._id, isActive: true };
+        if (couponDoc.usageLimit) couponFilter.usedCount = { $lt: couponDoc.usageLimit };
+        if (couponDoc.oncePerUser && userId) couponFilter.usedBy = { $ne: userId };
+        const couponUpdate = await Coupon.updateOne(
+          couponFilter,
+          { $inc: { usedCount: 1 }, $addToSet: { usedBy: userId } },
+          { session }
+        );
+        if (!couponUpdate.modifiedCount) throw new AppError("Coupon is no longer available", 409);
+        await CouponRedemption.create([{
+          coupon: couponDoc._id,
+          customer: userId || null,
+          order: newOrder._id,
+          discount,
+        }], { session });
+      }
+      return newOrder;
+    });
+  } catch (e) {
+    if (e.code === 11000 && idempotencyKey) {
+      const existing = await Order.findOne({ user: userId, idempotencyKey });
+      if (existing) return existing;
+    }
+    throw e;
+  }
+
+  if (fromCart && clearCartOnCreate && userId) await cartService.clear(userId);
+  if (userId) {
+    const user = await User.findById(userId).select("email");
+    if (user?.email) {
+      sendMail({
+        to: user.email,
+        subject: `Order ${order.orderNumber} received`,
+        text: `Thanks! Your order total is ${order.currency} ${order.total}.`,
+      });
+    }
+  }
+  await auditLog({
+    user: req?.user,
+    action: "order.create",
+    entity: "Order",
+    entityId: order._id,
+    changes: { orderNumber: order.orderNumber, paymentMethod: order.paymentMethod, total: order.total },
+    req,
+  });
+  return order;
+};
+
+/**
+ * Releases reserved stock for an online-payment order that will never be paid
+ * (payment failed / cancelled / expired).  [B1]
+ *
+ * Safety rules:
+ *  - Never touches paid, COD or delivered orders.
+ *  - Claimed atomically (findOneAndUpdate on the pre-state) so two server
+ *    instances running the expiry job cannot both cancel the same order.
+ *  - Idempotent: calling it twice is a no-op the second time.
+ */
+export const releaseOrderReservation = async (
+  orderId,
+  { paymentStatus = "failed", note = "Payment was not completed", source = "payment-failure" } = {}
+) => {
+  return withTransaction(async (session) => {
+    const claimed = await Order.findOneAndUpdate(
+      {
+        _id: orderId,
+        orderStatus: "pending",
+        paymentStatus: "pending",
+        paymentMethod: { $in: ["ONLINE", "SSLCOMMERZ", "EMI"] },
+        stockFinalized: { $ne: true },
+      },
+      {
+        $set: {
+          orderStatus: "cancelled",
+          paymentStatus: paymentStatus === "unpaid" ? "pending" : paymentStatus,
+          cancellationReason: note,
+          cancelledAt: new Date(),
+        },
+      },
+      { returnDocument: "after", session }
+    );
+
+    if (!claimed) {
+      // Either already handled by another worker, or an order we must not
+      // touch (paid / COD / delivered / already progressed).
+      const order = await Order.findById(orderId).session(session);
+      if (!order) throw new AppError("Order not found", 404);
+      return { order, released: false, skipped: true };
+    }
+
+    const { released } = await releaseReservation(session, claimed, note);
+    pushHistory(claimed, { status: "cancelled", note });
+    await claimed.save({ session });
+    await recordStatusHistory(session, claimed, { status: "cancelled", note });
+
+    // Mark any still-pending payment attempt as failed so the order can be
+    // retried cleanly with a fresh attempt.
+    await PaymentTransaction.updateMany(
+      { order: claimed._id, status: "pending" },
+      { $set: { status: paymentStatus === "cancelled" ? "cancelled" : "failed" } },
+      { session }
+    );
+
+    return { order: claimed, released: released > 0, skipped: false, source };
+  });
+};
+
+export const myOrders = (userId) => Order.find({ user: userId })
+  .populate("items.product", "specs productCode sku")
+  .sort({ createdAt: -1 });
+
+export const getOrder = async (id, user) => {
+  if (user.isEmployee?.() && user.role !== "admin") return getOrderByEmployee(id, user);
+  const o = await Order.findById(id);
+  if (!o || (user.role !== "admin" && String(o.user) !== String(user._id))) throw new AppError("Order not found", 404);
+  // Strip purchaseCost from items for non-admin/non-employee customers
+  if (user.role !== "admin" && !user.isEmployee?.()) {
+    o.items = o.items.map((i) => {
+      const { purchaseCost, ...rest } = i;
+      return rest;
+    });
+  }
+  return o;
+};
+
+// Employee-scoped order access: admin sees all; others only assigned region orders.
+export const getOrderByEmployee = async (id, user) => {
+  const o = await Order.findById(id);
+  if (!o) throw new AppError("Order not found", 404);
+  if (user.role === "admin") return o;
+  await assertWarehouseAccess(user, o.warehouse);
+  return o;
+};
+
+export const getOrderHistory = async (id, user) => {
+  const order = await getOrder(id, user);
+  const history = await OrderStatusHistory.find({ order: order._id })
+    .sort({ occurredAt: 1 })
+    .populate("actor", "name role employeeId");
+  return history.length ? history : order.statusHistory;
+};
+
+export const getOrderPayments = async (id, user) => {
+  const order = await getOrder(id, user);
+  return PaymentTransaction.find({ order: order._id })
+    .select("attemptNumber method amount currency status tranId validatedAt collectedAt collectedAmount createdAt updatedAt")
+    .sort({ attemptNumber: 1 });
+};
+
+/**
+ * Cancels an order.  [B5]
+ *  - Only non-fulfilled orders can be cancelled; a second cancel is refused
+ *    (no duplicate cancellation, no duplicate refund request).
+ *  - Reserved stock is released idempotently.
+ *  - A *paid* order creates exactly one Refund request (status requested) and
+ *    the order paymentStatus becomes "refund-pending". Money is never moved
+ *    here: the refund workflow does that.
+ */
+export const cancelOrder = async (id, user, employee) => {
+  const isAdmin = user.role === "admin";
+  const isEmployee = user.isEmployee?.() === true;
+
+  const result = await withTransaction(async (session) => {
+    const order = await Order.findById(id).session(session);
+    if (!order || (!isAdmin && !isEmployee && String(order.user) !== String(user._id))) {
+      throw new AppError("Order not found", 404);
+    }
+    if (isEmployee && !isAdmin) await assertWarehouseAccess(user, order.warehouse, session);
+
+    const allowed = isAdmin || isEmployee
+      ? ["pending", "confirmed", "processing", "picking", "packed", "ready-for-dispatch", "shipped", "out-for-delivery", "failed-delivery"]
+      : ["pending", "confirmed"];
+    if (order.orderStatus === "cancelled") throw new AppError("Order is already cancelled", 409);
+    if (!allowed.includes(order.orderStatus)) throw new AppError(`Cannot cancel an order that is ${order.orderStatus}`, 400);
+
+    const actorLabel = isAdmin ? "admin" : isEmployee ? user.role : "customer";
+    const wasPaid =
+      order.paymentStatus === "paid" ||
+      (order.paymentMethod === "COD" && order.codPaymentCollected === true);
+
+    // 1. Release reserved stock (only reservations still "reserved").
+    await releaseReservation(session, order, `Order cancelled by ${actorLabel}`);
+
+    // 2. Refund request for money already received.
+    let refund = null;
+    if (wasPaid) {
+      refund = await refundService.createRefundRequest({
+        orderId: order._id,
+        amount: refundService.amountPaidForOrder(order),
+        reason: `Order cancelled by ${actorLabel}`,
+        customer: {
+          _id: order.user,
+          name: order.shippingAddress?.name || "",
+          email: order.shippingAddress?.email || "",
+        },
+        method: ["ONLINE", "SSLCOMMERZ", "EMI"].includes(order.paymentMethod) ? "original_payment" : "cash",
+        currency: "BDT",
+        actor: employee,
+      });
+      order.paymentStatus = "refund-pending";
+    } else if (order.paymentStatus === "pending" || order.paymentStatus === "failed") {
+      order.paymentStatus = "failed";
+    }
+
+    order.orderStatus = "cancelled";
+    order.cancelledAt = new Date();
+    order.cancellationReason = `Cancelled by ${actorLabel}`;
+    pushHistory(order, { status: "cancelled", note: `Cancelled by ${actorLabel}`, employee });
+    await order.save({ session });
+    await recordStatusHistory(session, order, {
+      status: "cancelled",
+      note: `Cancelled by ${actorLabel}`,
+      employee,
+    });
+    return { order, refund };
+  });
+
+  await auditLog({
+    user: employee || user,
+    action: "order.cancel",
+    entity: "Order",
+    entityId: result.order._id,
+    changes: {
+      orderNumber: result.order.orderNumber,
+      status: "cancelled",
+      paymentStatus: result.order.paymentStatus,
+      refund: result.refund?._id,
+    },
+  });
+  return { order: result.order, refund: result.refund };
+};
+
+// ---------- admin / employee ----------
+
+// Fulfilment lifecycle + allowed transitions. [B8]
+//
+//   pending -> confirmed -> processing -> picking -> packed -> ready-for-dispatch
+//           -> shipped -> out-for-delivery -> delivered
+//
+// Side paths: out-for-delivery -> failed-delivery -> (out-for-delivery retry)
+//                                                   -> cancelled (return to stock)
+//             failed-delivery -> delivered (retry succeeded)
+// Every transition is appended to OrderStatusHistory (statusHistory array +
+// the OrderStatusHistory collection) so the full history is preserved.
+const ORDER_TRANSITIONS = {
+  pending: ["confirmed", "processing"],
+  confirmed: ["processing", "picking"],
+  processing: ["picking", "packed"],
+  picking: ["packed"],
+  packed: ["ready-for-dispatch", "shipped"],
+  "ready-for-dispatch": ["shipped", "out-for-delivery"],
+  shipped: ["out-for-delivery", "delivered"],
+  "out-for-delivery": ["delivered", "failed-delivery"],
+  "failed-delivery": ["out-for-delivery", "delivered", "cancelled"],
+};
+const TERMINAL = new Set(["cancelled", "returned", "refunded", "delivered"]);
+const ALLOWED_STATUSES = [...Object.keys(ORDER_TRANSITIONS), ...TERMINAL];
+
+export const listAll = async (q = {}, user = null) => {
+  const filter = {};
+  if (q.status) filter.orderStatus = q.status;
+  if (q.paymentStatus) filter.paymentStatus = q.paymentStatus;
+  if (q.paymentMethod) filter.paymentMethod = q.paymentMethod;
+  if (q.search) filter.orderNumber = { $regex: q.search, $options: "i" };
+  if (q.user) filter.user = q.user;
+  // regional scoping for non-admin employees
+  if (user && user.isEmployee() && user.role !== "admin") {
+    Object.assign(filter, await employeeWarehouseFilter(user));
+  }
+  const page = Math.max(parseInt(q.page) || 1, 1);
+  const limit = Math.min(parseInt(q.limit) || 20, 100);
+  const [orders, total] = await Promise.all([
+    Order.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).populate("user", "name email phone"),
+    Order.countDocuments(filter),
+  ]);
+  return { orders, total, page, pages: Math.ceil(total / limit) };
+};
+
+export const updateStatus = async (id, { status, note }, employee) => {
+  if (status === "cancelled") {
+    const r = await cancelOrder(id, employee, employee);
+    return r.order;
+  }
+  if (status !== "returned" && status !== "refunded" && !ALLOWED_STATUSES.includes(status)) {
+    throw new AppError(
+      `Status must be one of: ${Object.keys(ORDER_TRANSITIONS).join(", ")}, cancelled/returned/refunded`,
+      400
+    );
+  }
+
+  const o = await withTransaction(async (session) => {
+    const order = await Order.findById(id).session(session);
+    if (!order) throw new AppError("Order not found", 404);
+    if (employee.role !== "admin") await assertWarehouseAccess(employee, order.warehouse, session);
+    if (TERMINAL.has(order.orderStatus) && order.orderStatus !== "failed-delivery") {
+      throw new AppError(`Order already ${order.orderStatus}`, 400);
+    }
+    const allowedNext = ORDER_TRANSITIONS[order.orderStatus] || [];
+    if (!allowedNext.includes(status)) {
+      throw new AppError(
+        `Cannot move order from ${order.orderStatus} to ${status}. Allowed: ${allowedNext.join(", ") || "none"}`,
+        400
+      );
+    }
+
+    const previousStatus = order.orderStatus;
+    order.orderStatus = status;
+    if (status === "delivered") {
+      const deliveredAt = new Date();
+      order.deliveredAt = deliveredAt;
+      // Return window is configurable in SystemSettings (default 7 days) [B3]
+      const window = await pricingService.getReturnWindowDays(session);
+      order.returnWindowDays = window;
+      order.returnDeadline = new Date(deliveredAt.getTime() + window * 24 * 60 * 60 * 1000);
+    }
+    if (status === "shipped") order.shippedAt = new Date();
+    if (status === "picking") order.pickedAt = new Date();
+    if (status === "failed-delivery") {
+      order.failedDeliveryAt = new Date();
+      order.failedDeliveryCount = (order.failedDeliveryCount || 0) + 1;
+      if (note) order.lastFailedDeliveryReason = note;
+    }
+    pushHistory(order, { status, note, employee });
+
+    if (status === "delivered") {
+      await finalizeStock(session, order);
+      // Revenue is recognised on delivery ONLY for paid (non-COD) orders.
+      // COD money is recognised when the courier settlement is verified (B6).
+      if (order.paymentStatus === "paid") {
+        await FinancialTransaction.updateOne(
+          { idempotencyKey: `sale:${order._id}` },
+          {
+            $setOnInsert: {
+              type: "sale",
+              amount: toNumberOrZero(order.total),
+              currency: "BDT",
+              sourceType: "order_delivery",
+              sourceId: order._id,
+              order: order._id,
+              warehouse: order.warehouse,
+              occurredAt: new Date(),
+              description: `Delivered order ${order.orderNumber}`,
+            },
+          },
+          { upsert: true, session }
+        );
+      }
+    }
+
+    await order.save({ session });
+    await recordStatusHistory(session, order, { status, note, employee });
+    return { order, previousStatus };
+  });
+
+  const { order, previousStatus } = o;
+  if (status === "delivered") await warrantyService.createForOrder(order);
+  await auditLog({
+    user: employee,
+    action: "order.status.change",
+    entity: "Order",
+    entityId: order._id,
+    changes: { orderNumber: order.orderNumber, from: previousStatus, to: status },
+  });
+  return order;
+};
+
+/**
+ * Legacy manual "collect COD" endpoint.  [B6]
+ *
+ * Delivered NEVER means money received. Cash is only recognised when the
+ * courier settlement for the shipment is verified through the COD settlement
+ * workflow (CodSettlement + POST /cod-settlements/:id/verify). This endpoint
+ * is kept for compatibility but always refuses, with an explanatory message,
+ * so no bookkeeping record can be written out-of-band.
+ */
+export const collectCodPayment = async (id) => {
+  const order = await Order.findById(id).select("paymentMethod orderNumber").lean();
+  if (!order) throw new AppError("Order not found", 404);
+  throw new AppError(
+    `COD cash for ${order.orderNumber} can only be recognised through a verified courier settlement. ` +
+      "Record it on the COD Settlements page (expected vs settled amount).",
+    409
+  );
+};
+
+/**
+ * Records a manual COD collection (legacy). Kept private: the public entry
+ * point is the verified settlement workflow.
+ */
+const collectCodPaymentInternal = async (id, employee, amount) => {
+  const o = await withTransaction(async (session) => {
+    const order = await Order.findById(id).session(session);
+    if (!order) throw new AppError("Order not found", 404);
+    if (employee.role !== "admin") await assertWarehouseAccess(employee, order.warehouse, session);
+    if (order.paymentMethod !== "COD") throw new AppError("Not a COD order", 400);
+    if (order.orderStatus !== "delivered") throw new AppError("COD payment can only be collected after delivery", 400);
+    if (order.codPaymentCollected || order.paymentStatus === "paid") throw new AppError("COD payment already collected", 409);
+
+    const collectedAmount = Number(amount);
+    if (!Number.isFinite(collectedAmount) || collectedAmount !== order.total) {
+      throw new AppError(`Collected amount must equal the order total of BDT ${order.total}`, 400);
+    }
+    const payment = await PaymentTransaction.findOneAndUpdate(
+      { order: order._id, method: "COD", status: "pending" },
+      {
+        $set: {
+          status: "paid",
+          collectedBy: employee._id,
+          collectedAt: new Date(),
+          collectedAmount,
+        },
+      },
+      { returnDocument: "after", session }
+    );
+    if (!payment) throw new AppError("COD payment attempt is missing or already collected", 409);
+
+    order.codPaymentCollected = true;
+    order.codPaymentCollectedAt = payment.collectedAt;
+    order.codPaymentCollectedBy = employee._id;
+    order.codPaymentCollectedAmount = collectedAmount;
+    order.paymentStatus = "paid";
+    pushHistory(order, { status: order.orderStatus, note: "COD payment collected", employee });
+    await order.save({ session });
+    await FinancialTransaction.create([{
+      type: "payment_collection",
+      amount: collectedAmount,
+      sourceType: "cod_payment",
+      sourceId: payment._id,
+      order: order._id,
+      payment: payment._id,
+      warehouse: order.warehouse,
+      idempotencyKey: `cod-collection:${order._id}`,
+      description: `COD collection for ${order.orderNumber}`,
+    }], { session });
+    return order;
+  });
+  await auditLog({
+    user: employee,
+    action: "order.cod.collect",
+    entity: "Order",
+    entityId: o._id,
+    changes: { orderNumber: o.orderNumber, amount: o.codPaymentCollectedAmount },
+  });
+  return o;
+};
+
+// ---------- invoice (printable JSON) ----------
+
+export const getInvoice = async (id, user) => {
+  const o = await getOrder(id, user);
+  const u = await User.findById(o.user).select("name email phone");
+  const Company = (await import("../model/Company.js")).default;
+  const companySetting = await SystemSetting.findOne({ key: "company" }).lean();
+  const companyData = companySetting ? JSON.parse(companySetting.value || "{}") : {};
+  const defaultCompany = {
+    name: "Ryans Clone",
+    address: "Dhaka, Bangladesh",
+    phone: "+8801XXXXXXXXX",
+    email: "support@example.com",
+  };
+  const company = { ...defaultCompany, ...companyData };
+
+  return {
+    invoiceNo: "INV-" + o.orderNumber.replace("RYN-", ""),
+    orderNumber: o.orderNumber,
+    issuedAt: o.createdAt,
+    company,
+    customer: {
+      name: o.shippingAddress.name || u.name,
+      email: o.shippingAddress.email || u.email,
+      phone: o.shippingAddress.phone || u.phone,
+    },
+    shippingAddress: o.shippingAddress,
+    transactionId: o.tranId,
+    paymentMethod: o.paymentMethod,
+    paymentStatus: o.paymentStatus,
+    orderStatus: o.orderStatus,
+    codPaymentCollected: o.codPaymentCollected,
+    items: o.items.map((i) => ({
+      name: i.name, model: i.model, sku: i.sku, specs: i.specs, image: i.image,
+      qty: i.qty, unitPrice: i.price, lineTotal: i.price * i.qty, warrantyMonths: i.warrantyMonths,
+    })),
+    subtotal: o.subtotal, discount: o.discount, couponCode: o.couponCode, shippingFee: o.shippingFee, total: o.total,
+    payment: { method: o.paymentMethod, status: o.paymentStatus, emi: o.emi, codCollected: o.codPaymentCollected },
+    statusHistory: o.statusHistory,
+  };
+};

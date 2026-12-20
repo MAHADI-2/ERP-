@@ -1,0 +1,251 @@
+import User from "../model/User.js";
+import AppError from "../utils/AppError.js";
+import { normalizeRole, isStaffRole } from "../utils/employeeRoles.js";
+
+// Default workspace menu per primary role. Each item lists the permission(s)
+// required to see it. The frontend renders navigation ONLY from
+// GET /api/v1/me/workspace, so hiding a menu item here is consistent with
+// backend authorization (permission + scope enforced in services).
+const MENU_BY_ROLE = {
+  admin: [
+    { label: "Dashboard", route: "/staff/dashboard", icon: "LayoutDashboard", permissions: ["reports.view"] },
+    { label: "Company", route: "/staff/companies", icon: "Building", permissions: ["company.view"] },
+    { label: "Branches", route: "/staff/branches", icon: "Building2", permissions: ["branch.view"] },
+    { label: "Warehouses", route: "/staff/warehouses", icon: "Warehouse", permissions: ["warehouse.view"] },
+    { label: "Departments", route: "/staff/departments", icon: "List", permissions: ["department.view"] },
+    { label: "Employees", route: "/staff/employees", icon: "Users", permissions: ["employee.manage"] },
+    { label: "Roles & Permissions", route: "/staff/roles-permissions", icon: "Shield", permissions: ["employee.manage"] },
+    { label: "System Settings", route: "/staff/settings", icon: "Settings", permissions: ["settings.view"] },
+    { label: "Products", route: "/staff/products", icon: "Cube", permissions: ["product.view"] },
+    { label: "Categories & Brands", route: "/staff/categories-brands", icon: "Tag", permissions: ["product.view"] },
+    { label: "Inventory", route: "/staff/inventory", icon: "Package", permissions: ["inventory.view"] },
+    { label: "Purchase", route: "/staff/purchase", icon: "ShoppingCart", permissions: ["purchase.view"] },
+    { label: "Orders", route: "/staff/orders", icon: "ShoppingBag", permissions: ["order.view"] },
+    { label: "Shipments", route: "/staff/shipments", icon: "Truck", permissions: ["shipment.view"] },
+    { label: "Finance", route: "/staff/finance", icon: "CreditCard", permissions: ["finance.view"] },
+    { label: "Refunds", route: "/staff/refunds", icon: "RotateCcw", permissions: ["refund.view"] },
+    { label: "COD Settlements", route: "/staff/cod-settlements", icon: "Banknote", permissions: ["cod.view"] },
+    { label: "Returns", route: "/staff/returns", icon: "Mail", permissions: ["return.view"] },
+    { label: "Warranty Claims", route: "/staff/warranty-claims", icon: "Scan", permissions: ["warranty.view"] },
+    { label: "Suppliers", route: "/staff/suppliers", icon: "User", permissions: ["supplier.view"] },
+    { label: "Expenses", route: "/staff/expenses", icon: "Receipt", permissions: ["expense.view"] },
+    { label: "Coupons", route: "/staff/coupons", icon: "Ticket", permissions: ["coupon.view"] },
+    { label: "Customers", route: "/staff/customers", icon: "UserCircle", permissions: ["customer.view"] },
+    { label: "Support Tickets", route: "/staff/support-tickets", icon: "Headphones", permissions: ["ticket.view"] },
+    { label: "Marketing", route: "/staff/marketing", icon: "Megaphone", permissions: ["marketing.view"] },
+    { label: "Directives", route: "/staff/directives", icon: "FileText", permissions: ["directive.view"] },
+    { label: "Audit Log", route: "/staff/audit-log", icon: "Activity", permissions: ["audit.view"] },
+  ],
+  "business-owner": [
+    { label: "Dashboard", route: "/staff/dashboard", icon: "LayoutDashboard", permissions: ["reports.view"] },
+    { label: "Companies", route: "/staff/companies", icon: "Building", permissions: ["company.view"] },
+    { label: "Branches", route: "/staff/branches", icon: "Building2", permissions: ["branch.view"] },
+    { label: "Warehouses", route: "/staff/warehouses", icon: "Warehouse", permissions: ["warehouse.view"] },
+    { label: "Products", route: "/staff/products", icon: "Cube", permissions: ["product.view"] },
+    { label: "Inventory", route: "/staff/inventory", icon: "Package", permissions: ["inventory.view"] },
+    { label: "Purchase", route: "/staff/purchase", icon: "ShoppingCart", permissions: ["purchase.view"] },
+    { label: "Orders", route: "/staff/orders", icon: "ShoppingBag", permissions: ["order.view"] },
+    { label: "Finance", route: "/staff/finance", icon: "CreditCard", permissions: ["finance.view"] },
+    { label: "Refunds", route: "/staff/refunds", icon: "RotateCcw", permissions: ["refund.view"] },
+    { label: "COD Settlements", route: "/staff/cod-settlements", icon: "Banknote", permissions: ["cod.view"] },
+    { label: "Returns", route: "/staff/returns", icon: "Mail", permissions: ["return.view"] },
+    { label: "Customers", route: "/staff/customers", icon: "UserCircle", permissions: ["customer.view"] },
+    { label: "Support Tickets", route: "/staff/support-tickets", icon: "Headphones", permissions: ["ticket.view"] },
+    { label: "Reports", route: "/staff/reports", icon: "BarChart", permissions: ["reports.view"] },
+    { label: "Audit Log", route: "/staff/audit-log", icon: "Activity", permissions: ["audit.view"] },
+  ],
+  "branch-manager": [
+    { label: "Dashboard", route: "/staff/dashboard", icon: "LayoutDashboard", permissions: ["reports.view"] },
+    { label: "Orders", route: "/staff/orders", icon: "ShoppingBag", permissions: ["order.view"] },
+    { label: "Inventory", route: "/staff/inventory", icon: "Package", permissions: ["inventory.view"] },
+    { label: "Purchase Requests", route: "/staff/purchase-requests", icon: "ShoppingCart", permissions: ["purchase.view"] },
+    { label: "Employees", route: "/staff/employees", icon: "Users", permissions: ["employee.view"] },
+    { label: "Expenses", route: "/staff/expenses", icon: "Receipt", permissions: ["expense.view"] },
+    { label: "Customers", route: "/staff/customers", icon: "UserCircle", permissions: ["customer.view"] },
+    { label: "Directives", route: "/staff/directives", icon: "FileText", permissions: ["directive.view"] },
+    { label: "Reports", route: "/staff/reports", icon: "BarChart", permissions: ["reports.view"] },
+  ],
+  "operations-manager": [
+    { label: "Dashboard", route: "/staff/dashboard", icon: "LayoutDashboard", permissions: ["reports.view"] },
+    { label: "Orders", route: "/staff/orders", icon: "ShoppingBag", permissions: ["order.view"] },
+    { label: "Inventory", route: "/staff/inventory", icon: "Package", permissions: ["inventory.view"] },
+    { label: "Purchase Orders", route: "/staff/purchase-orders", icon: "ShoppingCart", permissions: ["purchase.view"] },
+    { label: "Shipments", route: "/staff/shipments", icon: "Truck", permissions: ["shipment.view"] },
+    { label: "COD Settlements", route: "/staff/cod-settlements", icon: "Banknote", permissions: ["cod.view"] },
+    { label: "Customers", route: "/staff/customers", icon: "UserCircle", permissions: ["customer.view"] },
+    { label: "Support Tickets", route: "/staff/support-tickets", icon: "Headphones", permissions: ["ticket.view"] },
+    { label: "Directives", route: "/staff/directives", icon: "FileText", permissions: ["directive.view"] },
+    { label: "Reports", route: "/staff/reports", icon: "BarChart", permissions: ["reports.view"] },
+  ],
+  "product-manager": [
+    { label: "Dashboard", route: "/staff/dashboard", icon: "LayoutDashboard", permissions: ["reports.view"] },
+    { label: "Products", route: "/staff/products", icon: "Cube", permissions: ["product.view"] },
+    { label: "Categories & Brands", route: "/staff/categories-brands", icon: "Tag", permissions: ["product.view"] },
+    { label: "Purchase Requests", route: "/staff/purchase-requests", icon: "ShoppingCart", permissions: ["purchase.view"] },
+    { label: "Inventory", route: "/staff/inventory", icon: "Package", permissions: ["inventory.view"] },
+    { label: "Reports", route: "/staff/reports", icon: "BarChart", permissions: ["reports.view"] },
+  ],
+  "procurement-manager": [
+    { label: "Dashboard", route: "/staff/dashboard", icon: "LayoutDashboard", permissions: ["reports.view"] },
+    { label: "Suppliers", route: "/staff/suppliers", icon: "User", permissions: ["supplier.view"] },
+    { label: "Purchase Requests", route: "/staff/purchase-requests", icon: "ShoppingCart", permissions: ["purchase.view"] },
+    { label: "Purchase Orders", route: "/staff/purchase-orders", icon: "ShoppingCart", permissions: ["purchase.view"] },
+    { label: "Inventory", route: "/staff/inventory", icon: "Package", permissions: ["inventory.view"] },
+    { label: "Reports", route: "/staff/reports", icon: "BarChart", permissions: ["reports.view"] },
+  ],
+  "warehouse-manager": [
+    { label: "Dashboard", route: "/staff/dashboard", icon: "LayoutDashboard", permissions: ["reports.view"] },
+    { label: "Receiving / GRN", route: "/staff/grns", icon: "Package", permissions: ["inventory.receive"] },
+    { label: "Inventory", route: "/staff/inventory", icon: "Package", permissions: ["inventory.view"] },
+    { label: "Stock Transfers", route: "/staff/stock-transfers", icon: "GitBranch", permissions: ["stock.transfer.view"] },
+    { label: "Stock Adjustments", route: "/staff/stock-adjustments", icon: "Sliders", permissions: ["stock.adjustment.view"] },
+    { label: "Return Inspection", route: "/staff/returns", icon: "Mail", permissions: ["return.view"] },
+    { label: "Reports", route: "/staff/reports", icon: "BarChart", permissions: ["reports.view"] },
+  ],
+  "warehouse-operator": [
+    { label: "Dashboard", route: "/staff/dashboard", icon: "LayoutDashboard", permissions: ["reports.view"] },
+    { label: "Pick List", route: "/staff/pick-list", icon: "ClipboardList", permissions: ["order.view"] },
+    { label: "Pack", route: "/staff/pack", icon: "Box", permissions: ["order.view"] },
+    { label: "Receiving", route: "/staff/grns", icon: "Package", permissions: ["inventory.receive"] },
+    { label: "Ready for Dispatch", route: "/staff/dispatch", icon: "Truck", permissions: ["order.view"] },
+    { label: "Inventory", route: "/staff/inventory", icon: "Package", permissions: ["inventory.view"] },
+  ],
+  "sales-representative": [
+    { label: "Dashboard", route: "/staff/dashboard", icon: "LayoutDashboard", permissions: ["reports.view"] },
+    { label: "My Customers", route: "/staff/customers", icon: "UserCircle", permissions: ["customer.view"] },
+    { label: "Create Order", route: "/staff/orders/create", icon: "ShoppingBag", permissions: ["order.process"] },
+    { label: "Orders", route: "/staff/orders", icon: "ShoppingBag", permissions: ["order.view"] },
+    { label: "Visits & Follow-ups", route: "/staff/visits", icon: "MapPin", permissions: ["customer.view"] },
+    { label: "Targets", route: "/staff/targets", icon: "Target", permissions: ["reports.view"] },
+  ],
+  "marketing-manager": [
+    { label: "Dashboard", route: "/staff/dashboard", icon: "LayoutDashboard", permissions: ["reports.view"] },
+    { label: "Campaigns", route: "/staff/marketing", icon: "Megaphone", permissions: ["marketing.manage"] },
+    { label: "Coupons", route: "/staff/coupons", icon: "Ticket", permissions: ["coupon.manage"] },
+    { label: "Products", route: "/staff/products", icon: "Cube", permissions: ["product.view"] },
+    { label: "Customers", route: "/staff/customers", icon: "UserCircle", permissions: ["customer.view"] },
+    { label: "Reports", route: "/staff/reports", icon: "BarChart", permissions: ["reports.view"] },
+  ],
+  accountant: [
+    { label: "Dashboard", route: "/staff/dashboard", icon: "LayoutDashboard", permissions: ["reports.view"] },
+    { label: "Finance", route: "/staff/finance", icon: "CreditCard", permissions: ["finance.view"] },
+    { label: "Payment Verification", route: "/staff/payments", icon: "CreditCard", permissions: ["payment.verify"] },
+    { label: "COD Settlements", route: "/staff/cod-settlements", icon: "Banknote", permissions: ["cod.settle"] },
+    { label: "Refunds to Pay", route: "/staff/refunds", icon: "RotateCcw", permissions: ["refund.pay"] },
+    { label: "Supplier Payables", route: "/staff/suppliers", icon: "User", permissions: ["supplier.view"] },
+    { label: "Expenses", route: "/staff/expenses", icon: "Receipt", permissions: ["expense.manage"] },
+    { label: "Chart of Accounts", route: "/staff/chart-of-accounts", icon: "List", permissions: ["finance.view"] },
+    { label: "Journal Entries", route: "/staff/journal-entries", icon: "Book", permissions: ["finance.manage"] },
+    { label: "Period Close", route: "/staff/period-close", icon: "Lock", permissions: ["finance.manage"] },
+    { label: "Reports", route: "/staff/reports", icon: "BarChart", permissions: ["reports.view"] },
+    { label: "Audit Log", route: "/staff/audit-log", icon: "Activity", permissions: ["audit.view"] },
+  ],
+  "customer-support-agent": [
+    { label: "Dashboard", route: "/staff/dashboard", icon: "LayoutDashboard", permissions: ["reports.view"] },
+    { label: "Support Tickets", route: "/staff/support-tickets", icon: "Headphones", permissions: ["ticket.manage"] },
+    { label: "Orders", route: "/staff/orders", icon: "ShoppingBag", permissions: ["order.view"] },
+    { label: "Returns", route: "/staff/returns", icon: "Mail", permissions: ["return.manage"] },
+    { label: "Refunds", route: "/staff/refunds", icon: "RotateCcw", permissions: ["refund.view"] },
+    { label: "Warranty Claims", route: "/staff/warranty-claims", icon: "Scan", permissions: ["warranty.manage"] },
+    { label: "Customers", route: "/staff/customers", icon: "UserCircle", permissions: ["customer.manage"] },
+  ],
+  "delivery-coordinator": [
+    { label: "Dashboard", route: "/staff/dashboard", icon: "LayoutDashboard", permissions: ["reports.view"] },
+    { label: "Dispatch Queue", route: "/staff/shipments", icon: "Truck", permissions: ["shipment.manage"] },
+    { label: "Courier Providers", route: "/staff/couriers", icon: "Mail", permissions: ["shipment.view"] },
+    { label: "COD Collection", route: "/staff/cod-settlements", icon: "Banknote", permissions: ["cod.settle"] },
+    { label: "Shipments", route: "/staff/shipments", icon: "Truck", permissions: ["shipment.view"] },
+    { label: "Returns", route: "/staff/returns", icon: "Mail", permissions: ["return.view"] },
+  ],
+};
+
+const HOME_ROUTE_BY_ROLE = {
+  admin: "/staff/dashboard",
+  "business-owner": "/staff/dashboard",
+  "branch-manager": "/staff/dashboard",
+  "operations-manager": "/staff/dashboard",
+  "product-manager": "/staff/dashboard",
+  "procurement-manager": "/staff/dashboard",
+  "warehouse-manager": "/staff/dashboard",
+  "warehouse-operator": "/staff/dashboard",
+  "sales-representative": "/staff/dashboard",
+  "marketing-manager": "/staff/dashboard",
+  accountant: "/staff/dashboard",
+  "customer-support-agent": "/staff/dashboard",
+  "delivery-coordinator": "/staff/dashboard",
+};
+
+// Filter menu items the user is permitted to see (any of the listed permissions).
+const filterMenu = (menu, userPermissions) => {
+  return menu.filter((item) => {
+    if (!item.permissions || item.permissions.length === 0) return true;
+    return item.permissions.some((p) => userPermissions.has(p));
+  });
+};
+
+// In-memory cache for workspace payloads keyed by user id. Role/permission
+// grants are derived from the stored role (stable within a session), so caching
+// makes repeat GET /api/v1/me/workspace calls O(1). Capped to avoid unbounded
+// growth; a role change misses the cache until the document is re-fetched.
+const workspaceCache = new Map();
+const WORKSPACE_CACHE_LIMIT = 500;
+
+const buildWorkspace = async (user) => {
+  const roles = user.allRoles().map((r) => normalizeRole(r)).filter(Boolean);
+  const primaryRole = normalizeRole(user.role) || user.role;
+
+  // Build permission set from primary role + multi-roles.
+  // The ROLE_PERMISSION_MAP lives in the middleware; duplicate the mapping here
+  // so the workspace service is self-contained. Imported lazily to avoid a
+  // circular dependency (middleware imports User model).
+  const { MATRIX_ROLE_PERMISSION_MAP: ROLE_PERMISSION_MAP } = await import("../midleware/Authorization/permissionMiddleware.js");
+  const userPermissions = new Set();
+  for (const role of roles) {
+    const perms = ROLE_PERMISSION_MAP[role] || [];
+    perms.forEach((p) => userPermissions.add(p));
+  }
+  // Super Admin always has every permission.
+  if (roles.includes("admin")) {
+    ROLE_PERMISSION_MAP.admin.forEach((p) => userPermissions.add(p));
+  }
+
+  const menu = filterMenu(MENU_BY_ROLE[primaryRole] || [], userPermissions);
+  const homeRoute = HOME_ROUTE_BY_ROLE[primaryRole] || "/";
+
+  return {
+    employee: {
+      id: user._id,
+      name: user.name,
+      email: user.email,
+      phone: user.phone,
+      role: primaryRole,
+      roles,
+      branch: user.branch,
+      department: user.department,
+      avatar: user.avatar || "",
+    },
+    permissions: [...userPermissions].sort(),
+    menu,
+    homeRoute,
+  };
+};
+
+export const getWorkspace = async (user) => {
+  if (!user) throw new AppError("Authentication required", 401);
+  if (user.isBlocked) throw new AppError("Account is blocked", 403);
+
+  const userId = String(user._id);
+  const cached = workspaceCache.get(userId);
+  if (cached) return cached;
+
+  const workspace = await buildWorkspace(user);
+  if (workspaceCache.size >= WORKSPACE_CACHE_LIMIT) workspaceCache.clear();
+  workspaceCache.set(userId, workspace);
+  return workspace;
+};
+
+export const canAccessStaff = (user) => {
+  if (!user) return false;
+  if (user.isBlocked) return false;
+  return isStaffRole(normalizeRole(user.role));
+};

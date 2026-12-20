@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="700" viewBox="0 0 1600 700">
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1">
+      <stop stop-color="#142443"/>
+      <stop offset=".55" stop-color="#3449a2"/>
+      <stop offset="1" stop-color="#7c4cba"/>
+    </linearGradient>
+    <linearGradient id="cup" x2="1" y2="1">
+      <stop stop-color="#d9e7ff"/>
+      <stop offset="1" stop-color="#738bce"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#bg)" d="M0 0h1600v700H0z"/>
+  <circle cx="1210" cy="336" r="320" fill="#f3a5ff" opacity=".12"/>
+  <circle cx="1410" cy="150" r="130" fill="#fff" opacity=".08"/>
+  <g transform="translate(1010 100)">
+    <path d="M70 280V205a210 210 0 0 1 420 0v75" fill="none" stroke="#eef4ff" stroke-width="50" stroke-linecap="round"/>
+    <rect x="40" y="247" width="112" height="220" rx="50" fill="url(#cup)"/>
+    <rect x="408" y="247" width="112" height="220" rx="50" fill="url(#cup)"/>
+    <path d="M92 310v95m372-95v95" stroke="#435a9a" stroke-width="16" stroke-linecap="round"/>
+  </g>
+  <g fill="#fff" font-family="Arial, Helvetica, sans-serif">
+    <text x="125" y="195" font-size="24" font-weight="700" letter-spacing="7" fill="#d8bbff">SOUND THAT MOVES</text>
+    <text x="120" y="315" font-size="78" font-weight="800">FIND YOUR</text>
+    <text x="120" y="405" font-size="78" font-weight="800">RHYTHM</text>
+    <text x="125" y="470" font-size="27" fill="#e1e6ff">Headphones for every moment.</text>
+    <rect x="125" y="520" width="200" height="58" rx="29" fill="#ffc5f4"/>
+    <text x="169" y="558" font-size="20" font-weight="700" fill="#321b5d">SHOP AUDIO</text>
+  </g>
+</svg>

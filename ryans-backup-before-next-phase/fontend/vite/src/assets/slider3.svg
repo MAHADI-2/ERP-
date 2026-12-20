@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="700" viewBox="0 0 1600 700">
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1">
+      <stop stop-color="#102438"/>
+      <stop offset=".55" stop-color="#087e89"/>
+      <stop offset="1" stop-color="#38b7a4"/>
+    </linearGradient>
+    <linearGradient id="device" x2="1" y2="1">
+      <stop stop-color="#f8ffff"/>
+      <stop offset="1" stop-color="#a8d4d7"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#bg)" d="M0 0h1600v700H0z"/>
+  <path d="M930 700 1260 0h340v700z" fill="#a5f2d2" opacity=".11"/>
+  <circle cx="1240" cy="342" r="280" fill="#b3fff0" opacity=".12"/>
+  <g transform="translate(1010 100) rotate(-8 205 250)">
+    <rect x="82" y="0" width="276" height="510" rx="48" fill="#0c2638" stroke="#e1fff6" stroke-width="8"/>
+    <rect x="100" y="28" width="240" height="455" rx="32" fill="url(#device)"/>
+    <circle cx="220" cy="410" r="38" fill="#4ab7a4" opacity=".65"/>
+    <path d="M125 325c46-78 102-94 185-30v98H125z" fill="#2b9d91"/>
+    <circle cx="225" cy="180" r="78" fill="#ffca78"/>
+    <path d="M145 86h150" stroke="#fff" stroke-width="10" stroke-linecap="round" opacity=".8"/>
+  </g>
+  <g fill="#fff" font-family="Arial, Helvetica, sans-serif">
+    <text x="120" y="195" font-size="24" font-weight="700" letter-spacing="7" fill="#b8ffe5">STAY CONNECTED</text>
+    <text x="115" y="315" font-size="76" font-weight="800">SMARTER</text>
+    <text x="115" y="405" font-size="76" font-weight="800">EVERY DAY</text>
+    <text x="120" y="470" font-size="27" fill="#d9fff3">Find the tech that fits your life.</text>
+    <rect x="120" y="520" width="226" height="58" rx="29" fill="#d0ffe9"/>
+    <text x="156" y="558" font-size="20" font-weight="700" fill="#103f46">SEE WHAT'S NEW</text>
+  </g>
+</svg>

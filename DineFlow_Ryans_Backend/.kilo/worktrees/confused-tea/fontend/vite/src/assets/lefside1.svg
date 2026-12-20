@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="500" viewBox="0 0 1000 500">
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1">
+      <stop stop-color="#0d5666"/>
+      <stop offset="1" stop-color="#1b9f9e"/>
+    </linearGradient>
+    <linearGradient id="headphones" x2="1" y2="1">
+      <stop stop-color="#f7ffff"/>
+      <stop offset="1" stop-color="#b9e8e4"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#bg)" d="M0 0h1000v500H0z"/>
+  <circle cx="765" cy="255" r="205" fill="#a9fff1" opacity=".12"/>
+  <g transform="translate(625 43)">
+    <path d="M35 220V170a142 142 0 0 1 284 0v50" fill="none" stroke="url(#headphones)" stroke-width="34" stroke-linecap="round"/>
+    <rect x="12" y="200" width="76" height="145" rx="36" fill="#e3fbf9"/>
+    <rect x="265" y="200" width="76" height="145" rx="36" fill="#e3fbf9"/>
+    <path d="M48 240v66m253-66v66" stroke="#4aa5a4" stroke-width="11" stroke-linecap="round"/>
+  </g>
+  <g fill="#fff" font-family="Arial, Helvetica, sans-serif">
+    <text x="54" y="145" font-size="18" font-weight="700" letter-spacing="4" fill="#a9fff1">FEATURED PROMOTION</text>
+    <text x="50" y="230" font-size="44" font-weight="800">LISTEN</text>
+    <text x="50" y="284" font-size="44" font-weight="800">BEYOND</text>
+    <text x="54" y="342" font-size="18" fill="#d6f7f4">Comfort meets clear sound.</text>
+  </g>
+</svg>

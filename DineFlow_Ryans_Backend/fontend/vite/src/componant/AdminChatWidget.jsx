@@ -1,0 +1,73 @@
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { MessageCircle, Send, X } from "lucide-react";
+import API from "../services/api";
+
+export default function AdminChatWidget() {
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [prompt, setPrompt] = useState("");
+  const [messages, setMessages] = useState([]);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const [briefingStarted, setBriefingStarted] = useState(false);
+
+  const ask = async (question, showQuestion = true) => {
+    if (!question || sending) return;
+    if (showQuestion) setMessages((current) => [...current, { role: "user", text: question }]);
+    setPrompt("");
+    setSending(true);
+    setError("");
+    try {
+      const response = await API.post("/assistant/chat", { prompt: question });
+      setMessages((current) => [...current, {
+        role: "assistant",
+        text: response.data?.data?.answer || "No answer returned.",
+        actions: response.data?.data?.actions || [],
+      }]);
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || requestError.message || "Assistant request failed.");
+      if (!showQuestion) setBriefingStarted(false);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const toggleOpen = () => {
+    const shouldOpen = !open;
+    setOpen(shouldOpen);
+    if (shouldOpen && !briefingStarted) {
+      setBriefingStarted(true);
+      ask("What should I prioritize today?", false);
+    }
+  };
+
+  const send = (event) => {
+    event.preventDefault();
+    ask(prompt.trim());
+  };
+
+  return (
+    <div className="fixed bottom-5 right-5 z-40">
+      {open && <section className="mb-3 flex h-[min(32rem,75vh)] w-[min(23rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <header className="flex items-center justify-between bg-slate-900 px-4 py-3 text-white"><div><h2 className="text-sm font-semibold">Priority &amp; Recovery Assistant</h2><p className="text-xs text-slate-300">Prioritized actions from ERP records</p></div><button type="button" onClick={() => setOpen(false)} aria-label="Close assistant"><X className="h-4 w-4" /></button></header>
+        <div className="flex-1 space-y-3 overflow-y-auto p-3">
+          {!messages.length && !sending && <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">This assistant checks for actionable cash-recovery and delivery risks instead of repeating dashboard totals.</p>}
+          {messages.map((message, index) => <div key={`${index}-${message.role}`} className={`max-w-[95%] ${message.role === "user" ? "ml-auto" : ""}`}>
+            <p className={`whitespace-pre-wrap rounded-xl px-3 py-2 text-sm ${message.role === "user" ? "ml-auto bg-emerald-600 text-white" : "bg-slate-100 text-slate-800"}`}>{message.text}</p>
+            {message.actions?.length > 0 && <div className="mt-2 flex flex-wrap gap-2">
+              {message.actions.map((action) => <button key={action.to} type="button" onClick={() => { navigate(action.to); setOpen(false); }} className="rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-50">{action.label}</button>)}
+            </div>}
+          </div>)}
+          {sending && <p className="text-xs text-slate-500">Checking priority actions…</p>}
+          {error && <p role="alert" className="rounded-lg bg-rose-50 p-2 text-xs text-rose-700">{error}</p>}
+        </div>
+        <form onSubmit={send} className="flex gap-2 border-t border-slate-100 p-3">
+          <input value={prompt} onChange={(event) => setPrompt(event.target.value)} maxLength={500} placeholder="Ask a business question…" className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500" />
+          <button type="submit" disabled={!prompt.trim() || sending} aria-label="Send message" className="rounded-lg bg-emerald-600 p-2 text-white disabled:opacity-50"><Send className="h-4 w-4" /></button>
+        </form>
+      </section>}
+      <button type="button" onClick={toggleOpen} aria-label={open ? "Close assistant" : "Open assistant"} className="ml-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg hover:bg-emerald-700"><MessageCircle className="h-5 w-5" /></button>
+    </div>
+  );
+}

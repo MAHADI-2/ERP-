@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="700" viewBox="0 0 1600 700">
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1">
+      <stop stop-color="#08172f"/>
+      <stop offset="1" stop-color="#123d68"/>
+    </linearGradient>
+    <linearGradient id="screen" x2="1" y2="1">
+      <stop stop-color="#34d7d1"/>
+      <stop offset="1" stop-color="#4f7cff"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#24d9d2" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#24d9d2" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <path fill="url(#bg)" d="M0 0h1600v700H0z"/>
+  <circle cx="1190" cy="345" r="430" fill="url(#glow)"/>
+  <path d="M0 560 520 420l360 280H0z" fill="#0c294a" opacity=".8"/>
+  <path d="M100 0h3v700h-3zm80 0h1v700h-1zm100 0h2v700h-2zm1200 0h2v700h-2z" fill="#8de5e7" opacity=".12"/>
+  <g transform="translate(860 118)">
+    <rect x="0" y="0" width="520" height="360" rx="28" fill="#071323" stroke="#99f2ed" stroke-opacity=".8" stroke-width="8"/>
+    <rect x="24" y="24" width="472" height="312" rx="13" fill="url(#screen)"/>
+    <circle cx="385" cy="145" r="85" fill="#e1fff9" opacity=".75"/>
+    <path d="M57 287 220 124l91 91 56-55 100 127z" fill="#153d6b" opacity=".8"/>
+    <path d="M-65 372h650l-65 52H0z" fill="#b9dbe5"/>
+    <path d="M168 376h282l-24 19H193z" fill="#607b92"/>
+  </g>
+  <g fill="#e8ffff" font-family="Arial, Helvetica, sans-serif">
+    <text x="120" y="205" font-size="24" font-weight="700" letter-spacing="7" fill="#55e4dc">DINEFLOW TECH</text>
+    <text x="115" y="315" font-size="76" font-weight="800">UPGRADE</text>
+    <text x="115" y="405" font-size="76" font-weight="800">YOUR SETUP</text>
+    <text x="120" y="465" font-size="27" fill="#c1d9e8">Smart devices. Better everyday.</text>
+    <rect x="120" y="520" width="224" height="58" rx="29" fill="#30d5cf"/>
+    <text x="157" y="558" font-size="20" font-weight="700" fill="#08233d">EXPLORE TECH</text>
+  </g>
+</svg>
