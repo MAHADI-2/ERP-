@@ -30,6 +30,7 @@ export default function CustomerAssistantWidget() {
   const navigate = useNavigate();
   const { userInfo } = useAuth();
   const messageEndRef = useRef(null);
+  const containerRef = useRef(null);
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState([]);
@@ -41,7 +42,9 @@ export default function CustomerAssistantWidget() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    messageEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (containerRef.current) {
+      containerRef.current.scrollTop = containerRef.current.scrollHeight;
+    }
   }, [messages, supportTicket, sending, error]);
 
   const refreshSupportTicket = useCallback(async (ticketId = null) => {
@@ -198,8 +201,8 @@ export default function CustomerAssistantWidget() {
   };
 
   return (
-    <div className="fixed bottom-5 right-5 z-40">
-      {open && <section role="dialog" aria-label="ECOM customer care" className="mb-3 flex h-[min(36rem,78vh)] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-emerald-200 bg-white shadow-2xl">
+    <div className="fixed bottom-5 right-5 z-60">
+      {open && <section role="dialog" aria-label="ECOM customer care" className="mb-3 flex h-[calc(100dvh-100px)] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-emerald-200 bg-white shadow-2xl mx-auto">
         <header className="flex items-center justify-between bg-emerald-700 px-4 py-3 text-white">
           <div>
             <h2 className="text-sm font-semibold">ECOM কাস্টমার সহায়তা</h2>
@@ -214,7 +217,7 @@ export default function CustomerAssistantWidget() {
             </button>
           </div>
         </header>
-        <div className="flex-1 space-y-3 overflow-y-auto p-3">
+        <div ref={containerRef} className="flex-1 space-y-3 overflow-y-auto p-3">
           {messages.map((entry, index) => <div key={`${index}-${entry.role}`} className={entry.role === "user" ? "ml-auto max-w-[92%]" : "max-w-[96%]"}>
             <p className={`whitespace-pre-wrap rounded-xl px-3 py-2 text-sm ${entry.role === "user" ? "ml-auto bg-emerald-600 text-white" : "bg-emerald-50 text-slate-800"}`}>
               {entry.text}
@@ -290,7 +293,7 @@ export default function CustomerAssistantWidget() {
           if (ticket?._id) refreshSupportTicket(ticket._id);
         }}
       />}
-      <button type="button" onClick={toggleOpen} aria-label={open ? "কাস্টমার চ্যাট বন্ধ করুন" : "কাস্টমার সহায়তা খুলুন"} className="ml-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg transition hover:bg-emerald-700">
+      <button type="button" onClick={toggleOpen} aria-label={open ? "কাস্টমার চ্যাট বন্ধ করুন" : "কাস্টমার সহায়তা খুলুন"} className={`ml-auto flex h-11 w-11 md:h-12 md:w-12 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg transition hover:bg-emerald-700 pb-[env(safe-area-inset-bottom)] ${open ? "hidden" : ""}`}>
         <MessageCircle className="h-5 w-5" />
       </button>
     </div>

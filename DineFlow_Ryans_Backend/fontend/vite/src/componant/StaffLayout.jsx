@@ -264,7 +264,7 @@ const StaffLayout = () => {
           </div>
         </header>
 
-        <main className="flex-1 min-w-0 overflow-y-auto bg-[#0b132b]/20 p-2 sm:p-4 lg:p-6">
+        <main className="flex-1 min-w-0 overflow-y-auto bg-[#0b132b]/20 p-2 sm:p-4 lg:p-6 pb-[calc(env(safe-area-inset-bottom)+4rem)]">
           <Outlet context={{ employee, permissions }} />
         </main>
       </div>
@@ -311,9 +311,9 @@ const StaffLayout = () => {
           <button onClick={doLogout} className="flex w-full items-center gap-2 px-4 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50"><LogOut className="w-4 h-4" /> Logout</button>
         </div>
       </div>
-      {["admin", "business-owner", "operations-manager", "accountant"].includes(
-        String(employee?.role || userInfo?.role || "").trim().toLowerCase().replace(/_/g, "-")
-      ) && <AdminChatWidget />}
+{["admin", "business-owner", "operations-manager", "accountant"].includes(
+  String(employee?.role || userInfo?.role || "").trim().toLowerCase().replace(/_/g, "-")
+) && <AdminChatWidget sidebarOpen={sidebarOpen} />}
     </div>
   );
 };

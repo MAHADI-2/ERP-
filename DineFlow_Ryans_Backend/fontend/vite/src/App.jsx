@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Route, Routes, Navigate, Outlet, useLocation, useParams } from "react-router-dom";
 import Navbar from "./componant/navbar";
 import Footer from "./componant/Footer";
@@ -129,13 +129,21 @@ const RESOURCE_MAP = {
   notifications: { api: "notifications", title: "Notifications" },
 };
 
+const ScrollToTop = ({ children }) => {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return children;
+};
+
 const StorefrontLayout = () => (
   <div className="flex min-h-screen flex-col">
     <ErrorBoundary>
       <Navbar />
     </ErrorBoundary>
-    <main className="flex-1">
-      <Outlet />
+    <main className="flex-1 pb-[calc(env(safe-area-inset-bottom)+4rem)]">
+      <ScrollToTop><Outlet /></ScrollToTop>
     </main>
     <Footer />
     <CustomerAssistantWidget />

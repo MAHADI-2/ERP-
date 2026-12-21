@@ -4,7 +4,7 @@ import { MessageCircle, Send, X, Clock, Info } from "lucide-react";
 import API from "../services/api";
 import { useAuth } from "../context/AuthContext";
 
-export default function AdminChatWidget() {
+export default function AdminChatWidget({ sidebarOpen = false }) {
   const navigate = useNavigate();
   const { userInfo } = useAuth();
   const [open, setOpen] = useState(false);
@@ -89,7 +89,9 @@ export default function AdminChatWidget() {
           <button type="submit" disabled={!prompt.trim() || sending} aria-label="Send message" className="rounded-lg bg-emerald-600 p-2 text-white disabled:opacity-50"><Send className="h-4 w-4" /></button>
         </form>
       </section>}
-      <button type="button" onClick={toggleOpen} aria-label={open ? "Close assistant" : "Open assistant"} className="ml-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg hover:bg-emerald-700"><MessageCircle className="h-5 w-5" /></button>
+      <button type="button" onClick={toggleOpen} aria-label={open ? "Close assistant" : "Open assistant"} className={`ml-auto flex h-11 w-11 md:h-12 md:w-12 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg hover:bg-emerald-700 pb-[env(safe-area-inset-bottom)] ${open || sidebarOpen ? "hidden" : ""}`}>
+        <MessageCircle className="h-5 w-5" />
+      </button>
     </div>
   );
 }
