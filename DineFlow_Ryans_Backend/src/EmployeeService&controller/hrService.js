@@ -572,7 +572,7 @@ export const setLeaveBalance = async (employeeId, body, actor) => {
       $set: { allocatedDays, configuredBy: actor._id },
       $setOnInsert: { employee: employee._id, company: employee.company, year, leaveType: body.leaveType, usedDays: 0 },
     },
-    { upsert: true, new: true, runValidators: true },
+    { upsert: true, returnDocument: "after", runValidators: true },
   );
   await auditLog({
     user: actor,

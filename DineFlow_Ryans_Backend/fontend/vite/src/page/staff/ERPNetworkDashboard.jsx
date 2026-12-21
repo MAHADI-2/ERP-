@@ -3,13 +3,13 @@ import { Link, useNavigate } from "react-router-dom";
 import API from "../../services/api";
 import {
   Share2, Package, CreditCard, Users, Truck, ShoppingCart, Factory, Building,
-  BarChart, Store, MapPin, Activity, Layers, HardHat, ShieldAlert,
+  Store, MapPin, Activity, Layers, HardHat, ShieldAlert,
   ArrowUpRight, ArrowDownRight, Minus, Clock, Eye,
 } from "lucide-react";
 
 const ICON_MAP = {
   Share2, Package, CreditCard, Users, Truck, ShoppingCart, Factory, Building,
-  BarChart, Store, MapPin, Activity, Layers, HardHat, ShieldAlert,
+  Store, MapPin, Activity, Layers, HardHat, ShieldAlert,
 };
 
 const resolveIcon = (name) => ICON_MAP[name] || Package;
@@ -390,14 +390,14 @@ export default function ERPNetworkDashboard() {
   const ts = data?.timeSeries || [];
 
   const kpis = [
-    { label: "Total Revenue", value: formatMoneyBD(fin.netSales || t.revenue || 0), sub: "Net sales after discounts & returns", trend: { up: true, label: "+12% vs last period" }, color: "emerald" },
-    { label: "Total Orders", value: t.orders || 0, sub: "All orders (excl. cancelled)", trend: { up: true, label: "+8% vs last period" }, color: "indigo" },
-    { label: "Avg Order Value", value: `$${moneyFmt(tod.averageOrderValue || 0, 2)}`, sub: "Today", trend: { up: false, label: "Steady" }, color: "blue" },
-    { label: "Pending COD", value: `$${moneyFmt(t.pendingCODCollection || 0)}`, sub: `${t.pendingCODCount || 0} orders to collect`, trend: { down: false, up: false, label: "Awaiting" }, color: "amber" },
-    { label: "Inventory Value", value: `$${moneyFmt(inv.inventoryValueCost || 0)}`, sub: "Cost basis, available stock", trend: { up: true, label: "+5% vs last period" }, color: "slate" },
-    { label: "Low Stock", value: inv.lowStockCount || 0, sub: `${inv.outOfStockCount || 0} out of stock`, trend: { up: false, label: "Needs reorder" }, color: "rose" },
-    { label: "Total Products", value: t.products || 0, sub: `${t.publishedProducts || 0} published`, trend: { up: true, label: "Active" }, color: "indigo" },
-    { label: "Customers", value: t.users || 0, sub: `${t.newCustomersToday || 0} new today`, trend: { up: true, label: "Growing" }, color: "emerald" },
+    { label: "Net Sales", value: formatMoneyBD(fin.netSales || t.revenue || 0), sub: "After discounts & returns", color: "emerald" },
+    { label: "Total Orders", value: t.orders || 0, sub: "All recorded orders", color: "indigo" },
+    { label: "Average Order Value", value: formatMoneyBD(tod.averageOrderValue || 0), sub: "Today", color: "blue" },
+    { label: "Pending COD", value: formatMoneyBD(t.pendingCODCollection || 0), sub: `${t.pendingCODCount || 0} orders to collect`, color: "amber" },
+    { label: "Inventory Value", value: formatMoneyBD(inv.inventoryValueCost || 0), sub: "Available stock at cost", color: "slate" },
+    { label: "Low Stock", value: inv.lowStockCount || 0, sub: `${inv.outOfStockCount || 0} out of stock`, color: "rose" },
+    { label: "Products", value: t.products || 0, sub: `${t.publishedProducts || 0} published`, color: "indigo" },
+    { label: "Customers", value: t.users || 0, sub: `${t.newCustomersToday || 0} new today`, color: "emerald" },
   ];
 
   const orderStatuses = Object.entries(data?.orderStatus || {}).filter(([, count]) => Number(count) > 0);
@@ -425,7 +425,7 @@ export default function ERPNetworkDashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0b132b]/20 p-4 sm:p-6 lg:p-8">
+    <div className="min-h-screen bg-[#f5f7f8] p-4 sm:p-6 lg:p-8">
       <header className="mb-6 flex items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">ERP Network Dashboard</h1>
@@ -496,35 +496,23 @@ export default function ERPNetworkDashboard() {
         <div className="grid gap-6 lg:grid-cols-3 mb-6">
           <Card title="Sales Trend">
             <LineChart
-              data={ts.length ? ts.map((pt) => ({ label: String(pt._id).slice(0, 7), value: pt.net || 0 })) : [
-                { label: "W1", value: 40 }, { label: "W2", value: 55 }, { label: "W3", value: 70 }, { label: "W4", value: 60 },
-              ]}
+              data={ts.map((pt) => ({ label: String(pt._id || "").slice(0, 7), value: Number(pt.net) || 0 }))}
               color="#10b981"
               label="Sales Trend"
             />
           </Card>
           <Card title="Revenue Overview">
             <LineChart
-              data={[
-                { label: "Jan", value: (fin.netSales || t.revenue || 0) * 0.7 },
-                { label: "Feb", value: (fin.netSales || t.revenue || 0) * 0.85 },
-                { label: "Mar", value: (fin.netSales || t.revenue || 0) * 0.95 },
-                { label: "Apr", value: (fin.netSales || t.revenue || 0) },
-              ]}
+              data={ts.map((point) => ({ label: String(point._id || "").slice(0, 7), value: Number(point.net) || 0 }))}
               color="#3b82f6"
-              label="Revenue Overview"
+              label="Recorded revenue by period"
             />
           </Card>
-          <Card title="Cash Flow">
-            <LineChart
-              data={[
-                { label: "M1", value: (fin.collectedPayments || 0) * 0.6 },
-                { label: "M2", value: (fin.collectedPayments || 0) * 0.8 },
-                { label: "M3", value: (fin.collectedPayments || 0) * 1.0 },
-              ]}
-              color="#8b5cf6"
-              label="Cash Flow"
-            />
+          <Card title="Collections">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between rounded-xl bg-slate-50 p-3"><span className="text-sm text-slate-600">Collected payments</span><strong className="text-slate-900">{formatMoneyBD(fin.collectedPayments || 0)}</strong></div>
+              <div className="flex items-center justify-between rounded-xl bg-slate-50 p-3"><span className="text-sm text-slate-600">Pending COD</span><strong className="text-slate-900">{formatMoneyBD(fin.pendingCODCollection || 0)}</strong></div>
+            </div>
           </Card>
         </div>
 
@@ -577,34 +565,18 @@ export default function ERPNetworkDashboard() {
           </Card>
         </div>
 
-        {/* Role-restricted financial reports */}
-        <section className="grid grid-cols-1 lg:grid-cols-4 gap-4">
-          <Card title="Accounts Payable Aging">
-            <div className="space-y-2">
-              <div className="flex justify-between text-sm"><span className="text-slate-500">Current</span><span className="font-medium">{formatMoneyBD((fin.cogs || 0) * 0.5)}</span></div>
-              <div className="flex justify-between text-sm"><span className="text-slate-500">1-30 days</span><span className="font-medium">{formatMoneyBD((fin.cogs || 0) * 0.3)}</span></div>
-              <div className="flex justify-between text-sm"><span className="text-slate-500">31-60 days</span><span className="font-medium">{formatMoneyBD((fin.cogs || 0) * 0.15)}</span></div>
-              <div className="flex justify-between text-sm"><span className="text-slate-500">60+ days</span><span className="font-medium text-rose-600">{formatMoneyBD((fin.cogs || 0) * 0.05)}</span></div>
+        <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <Card title="Financial snapshot">
+            <div className="space-y-3">
+              <div className="flex justify-between border-b border-slate-100 pb-2 text-sm"><span className="text-slate-500">Net sales</span><strong>{formatMoneyBD(fin.netSales || 0)}</strong></div>
+              <div className="flex justify-between border-b border-slate-100 pb-2 text-sm"><span className="text-slate-500">Cost of goods sold</span><strong>{formatMoneyBD(fin.cogs || 0)}</strong></div>
+              <div className="flex justify-between text-sm"><span className="text-slate-500">Operating expenses</span><strong>{formatMoneyBD(fin.operatingExpenses || 0)}</strong></div>
             </div>
           </Card>
-          <Card title="Accounts Receivable Aging">
-            <div className="space-y-2">
-              <div className="flex justify-between text-sm"><span className="text-slate-500">Current</span><span className="font-medium">{formatMoneyBD((fin.collectedPayments || 0) * 0.6)}</span></div>
-              <div className="flex justify-between text-sm"><span className="text-slate-500">1-30 days</span><span className="font-medium">{formatMoneyBD((fin.collectedPayments || 0) * 0.3)}</span></div>
-              <div className="flex justify-between text-sm"><span className="text-slate-500">31-60 days</span><span className="font-medium">{formatMoneyBD((fin.collectedPayments || 0) * 0.1)}</span></div>
-            </div>
-          </Card>
-          <Card title="Balance Sheet Summary">
-            <div className="space-y-2">
-              <div className="flex justify-between text-sm border-b pb-1"><span className="text-slate-500">Assets</span><span className="font-medium">{formatMoneyBD((fin.netSales || 0) * 1.2)}</span></div>
-              <div className="flex justify-between text-sm border-b pb-1"><span className="text-slate-500">Liabilities</span><span className="font-medium">{formatMoneyBD((fin.cogs || 0) * 0.8)}</span></div>
-              <div className="flex justify-between text-sm"><span className="text-slate-500">Equity</span><span className="font-medium text-emerald-600">{formatMoneyBD(Math.max(0, (fin.netSales || 0) * 1.2 - (fin.cogs || 0) * 0.8))}</span></div>
-            </div>
-          </Card>
-          <Card title="General Ledger Summary">
-            <div className="space-y-2">
-              <div className="flex justify-between text-sm"><span className="text-slate-500">Debits</span><span className="font-medium">{formatMoneyBD((fin.expenses || 0) + (fin.cogs || 0))}</span></div>
-              <div className="flex justify-between text-sm"><span className="text-slate-500">Credits</span><span className="font-medium">{formatMoneyBD(fin.netSales || 0)}</span></div>
+          <Card title="Profit position">
+            <div className="space-y-3">
+              <div className="flex justify-between border-b border-slate-100 pb-2 text-sm"><span className="text-slate-500">Gross profit</span><strong>{formatMoneyBD(fin.grossProfit || 0)}</strong></div>
+              <div className="flex justify-between text-sm"><span className="text-slate-500">Net profit</span><strong className={(fin.netProfit || 0) < 0 ? "text-rose-700" : "text-emerald-700"}>{formatMoneyBD(fin.netProfit || 0)}</strong></div>
             </div>
           </Card>
         </section>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, RefreshCw } from "lucide-react";
+import { BarCompare, EmptyChart } from "../../components/dashboard/Charts";
 import API from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
 import { money } from "./utils.js";
@@ -74,7 +75,7 @@ export default function AdminRegionalDashboard() {
 
         {error && <div role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>}
 
-        <div className="grid gap-5 sm:grid-cols-3 lg:grid-cols-4 mb-6">
+        <div className="mb-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Orders</p>
             <p className="mt-1 text-2xl font-bold text-slate-900">{a.totalOrders || 0}</p>
@@ -103,22 +104,13 @@ export default function AdminRegionalDashboard() {
                 <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-700">Online: ৳ {money(a.onlineSales || 0)}</span>
               </div>
             </div>
-            <div className="grid gap-3 text-sm">
-              <div className="flex justify-between border-b border-slate-100 pb-2">
-                <span className="text-slate-500">Total Orders</span><span className="font-medium">{a.totalOrders || 0}</span>
-              </div>
-              <div className="flex justify-between border-b border-slate-100 pb-2">
-                <span className="text-slate-500">Completed Orders</span><span className="font-medium">{a.completedOrders || 0}</span>
-              </div>
-              <div className="flex justify-between border-b border-slate-100 pb-2">
-                <span className="text-slate-500">COD Sales</span><span className="font-medium text-slate-900">৳ {money(a.codSales || 0)}</span>
-              </div>
-              <div className="flex justify-between pb-2">
-                <span className="text-slate-500">Online Sales</span><span className="font-medium text-slate-900">৳ {money(a.onlineSales || 0)}</span>
-              </div>
-              <div className="flex justify-between border-t border-slate-100 pt-2">
-                <span className="text-slate-500">Returns</span><span className="font-medium text-rose-600">{a.returns || 0}</span>
-              </div>
+            {(Number(a.codSales) > 0 || Number(a.onlineSales) > 0)
+              ? <BarCompare data={[{ label: "COD", value: Number(a.codSales) || 0 }, { label: "Online", value: Number(a.onlineSales) || 0 }]} color="emerald" height={220} unit="৳ " />
+              : <EmptyChart label="No regional payment mix is available for this period" height={220} />}
+            <div className="mt-4 grid-cols-3 gap-3 border-t border-slate-100 pt-4 text-sm">
+              <div><p className="text-xs text-slate-500">Orders</p><p className="font-semibold text-slate-900">{a.totalOrders || 0}</p></div>
+              <div><p className="text-xs text-slate-500">Completed</p><p className="font-semibold text-slate-900">{a.completedOrders || 0}</p></div>
+              <div><p className="text-xs text-slate-500">Returns</p><p className="font-semibold text-rose-700">{a.returns || 0}</p></div>
             </div>
           </div>
 

@@ -21,6 +21,7 @@ import {
   PageHeader,
   EmptyState,
   } from "../../componant/ui";
+import { AreaTrend, Donut, EmptyChart } from "../../components/dashboard/Charts";
 
 const moneyFmt = (n, dec = 0) => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec });
 
@@ -64,6 +65,64 @@ const ChartTile = ({ title, value, sub, trend, Icon, color }) => (
     {trend && <TrendBadge {...trend} />}
   </div>
 );
+
+const SalesMountainChart = ({ points = [] }) => {
+  const values = points.map((p) => Math.max(0, Number(p.net || 0)));
+  const labels = points.map((p) => String(p._id || "").slice(5) || "—");
+  const hasData = values.some((v) => v > 0);
+  if (!points.length || !hasData) {
+    return <div className="flex h-56 items-center justify-center text-slate-400 text-xs">No sales data yet</div>;
+  }
+
+  const w = 640;
+  const h = 220;
+  const pad = { top: 18, right: 18, bottom: 28, left: 42 };
+  const iw = w - pad.left - pad.right;
+  const ih = h - pad.top - pad.bottom;
+  const max = Math.max(...values, 1);
+  const step = values.length > 1 ? iw / (values.length - 1) : iw;
+  const coords = values.map((v, i) => {
+    const x = pad.left + (values.length > 1 ? i * step : iw / 2);
+    const y = pad.top + ih - (v / max) * ih;
+    return { x, y, v, label: labels[i] };
+  });
+
+  const linePath = coords.map((c, i) => `${i === 0 ? "M" : "L"} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`).join(" ");
+  const areaPath = `${linePath} L ${coords[coords.length - 1].x.toFixed(1)} ${(pad.top + ih).toFixed(1)} L ${coords[0].x.toFixed(1)} ${(pad.top + ih).toFixed(1)} Z`;
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => ({ t, value: max * t, y: pad.top + ih - t * ih }));
+  const labelEvery = Math.max(1, Math.ceil(coords.length / 8));
+
+  return (
+    <div className="h-56 w-full">
+      <svg viewBox={`0 0 ${w} ${h}`} className="h-full w-full" role="img" aria-label="Sales trend chart">
+        <defs>
+          <linearGradient id="salesMountainFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#10b981" stopOpacity="0.35" />
+            <stop offset="100%" stopColor="#10b981" stopOpacity="0.02" />
+          </linearGradient>
+        </defs>
+        {ticks.map((tick) => (
+          <g key={tick.t}>
+            <line x1={pad.left} x2={w - pad.right} y1={tick.y} y2={tick.y} stroke="#e2e8f0" strokeDasharray="4 4" />
+            <text x={pad.left - 6} y={tick.y + 3} textAnchor="end" fontSize="9" fill="#94a3b8">
+              {tick.value >= 1000 ? `${(tick.value / 1000).toFixed(1)}k` : Math.round(tick.value)}
+            </text>
+          </g>
+        ))}
+        <path d={areaPath} fill="url(#salesMountainFill)" />
+        <path d={linePath} fill="none" stroke="#10b981" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+        {coords.map((c, i) => (
+          <g key={`${c.label}-${i}`}>
+            <circle cx={c.x} cy={c.y} r="3" fill="#10b981" stroke="#ffffff" strokeWidth="1.5" />
+            {(i % labelEvery === 0 || i === coords.length - 1) && (
+              <text x={c.x} y={h - 6} textAnchor="middle" fontSize="9" fill="#64748b">{c.label}</text>
+            )}
+          </g>
+        ))}
+      </svg>
+    </div>
+  );
+};
 
 export default function AdminDashboard() {
   const { userInfo } = useAuth();
@@ -219,65 +278,43 @@ export default function AdminDashboard() {
       />
 
       {/* KPI Row */}
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4 mb-8">
-        <StatCard title="Total Revenue" value={`$${moneyFmt(fin.netSales || t.revenue || 0)}`} sub="Net sales after discounts &amp; returns" trend={{ up: true, label: "+12% vs last period" }} icon={TrendingUp} color="emerald" to="/admin/finance" />
-        <StatCard title="Total Orders" value={t.orders || 0} sub="All orders (excl. cancelled)" icon={ShoppingBag} color="indigo" to="/admin/orders" />
-        <StatCard title="Avg Order Value" value={`$${moneyFmt(tod.averageOrderValue || 0, 2)}`} sub="Today" icon={CreditCard} color="blue" to="/admin/dashboard/orders/delivered" />
-        <StatCard title="Pending COD" value={`$${moneyFmt(t.pendingCODCollection || 0)}`} sub={`${t.pendingCODCount || 0} orders to collect`} trend={{ up: false, label: "Awaiting collection" }} icon={Truck} color="amber" to="/admin/dashboard/orders/cod-pending" />
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard title="Net sales" value={`৳ ${moneyFmt(fin.netSales || t.revenue || 0)}`} sub="After discounts and returns" icon={TrendingUp} color="emerald" to="/admin/finance" />
+        <StatCard title="Total orders" value={moneyFmt(t.orders || 0)} sub="All recorded orders" icon={ShoppingBag} color="indigo" to="/admin/orders" />
+        <StatCard title="Average order value" value={`৳ ${moneyFmt(tod.averageOrderValue || 0, 2)}`} sub="Today" icon={CreditCard} color="blue" to="/admin/dashboard/orders/delivered" />
+        <StatCard title="Pending COD" value={`৳ ${moneyFmt(t.pendingCODCollection || 0)}`} sub={`${moneyFmt(t.pendingCODCount || 0)} orders awaiting collection`} icon={Truck} color="amber" to="/admin/dashboard/orders/cod-pending" />
       </div>
 
       {isOwnerDashboard && ownerSummary?.kpis && (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4 mb-8">
-          <StatCard title="Total Revenue" value={`৳ ${moneyFmt(ownerSummary.kpis.totalRevenue?.value || 0)}`} sub="Paid orders, entire company" icon={TrendingUp} color="emerald" to="/admin/finance" />
-          <StatCard title="Total Expenses" value={`৳ ${moneyFmt(ownerSummary.kpis.totalExpenses?.value || 0)}`} sub="Entire company" icon={CreditCard} color="rose" to="/admin/finance" />
-          <StatCard title="Pending Approvals" value={ownerSummary.kpis.pendingApprovals?.value || 0} sub="Expense, purchase, and refund" icon={AlertTriangle} color="amber" to="/admin/finance" />
-          <StatCard title="Employees" value={ownerSummary.kpis.employees?.value || 0} sub="Active company employees" icon={Users} color="slate" to="/admin/employees" />
+        <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard title="Company revenue" value={`৳ ${moneyFmt(ownerSummary.kpis.totalRevenue?.value || 0)}`} sub="Paid orders, company-wide" icon={TrendingUp} color="emerald" to="/admin/finance" />
+          <StatCard title="Company expenses" value={`৳ ${moneyFmt(ownerSummary.kpis.totalExpenses?.value || 0)}`} sub="Recorded expenses" icon={CreditCard} color="rose" to="/admin/finance" />
+          <StatCard title="Pending approvals" value={moneyFmt(ownerSummary.kpis.pendingApprovals?.value || 0)} sub="Expense, purchase, and refund" icon={AlertTriangle} color="amber" to="/admin/finance" />
+          <StatCard title="Employees" value={moneyFmt(ownerSummary.kpis.employees?.value || 0)} sub="Active company employees" icon={Users} color="slate" to="/admin/employees" />
         </div>
       )}
 
       {/* Second KPI row */}
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4 mb-8">
-        <StatCard title="Inventory Value" value={`$${moneyFmt(inv.inventoryValueCost || 0)}`} sub="Cost basis, available stock" icon={Package} color="slate" to="/admin/inventory" />
-        <StatCard title="Low Stock" value={inv.lowStockCount || 0} sub={`${inv.outOfStockCount || 0} out of stock`} trend={{ up: false, label: "Needs reorder" }} icon={AlertTriangle} color="rose" to="/admin/dashboard/inventory/low-stock" />
-        <StatCard title="Total Products" value={t.products || 0} sub={`${t.publishedProducts || 0} published`} icon={Package} color="indigo" to="/admin/products" />
-        <StatCard title="Customers" value={t.users || 0} sub={`${t.newCustomersToday || 0} new today`} icon={Users} color="emerald" to="/admin/customers" />
+      <div className="mb-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard title="Inventory valuation" value={`৳ ${moneyFmt(inv.inventoryValueCost || 0)}`} sub="Available stock at cost" icon={Package} color="slate" to="/admin/inventory" />
+        <StatCard title="Stock exceptions" value={moneyFmt(inv.lowStockCount || 0)} sub={`${moneyFmt(inv.outOfStockCount || 0)} out of stock`} icon={AlertTriangle} color="rose" to="/admin/dashboard/inventory/low-stock" />
+        <StatCard title="Products" value={moneyFmt(t.products || 0)} sub={`${moneyFmt(t.publishedProducts || 0)} published`} icon={Package} color="indigo" to="/admin/products" />
+        <StatCard title="Customers" value={moneyFmt(t.users || 0)} sub={`${moneyFmt(t.newCustomersToday || 0)} new today`} icon={Users} color="emerald" to="/admin/customers" />
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-3 mb-8">
-        {/* Sales chart */}
-        <div className="chart-container">
-          <span className="chart-title">Sales Trend</span>
-          <div className="h-56 flex items-end gap-2 px-2 py-4 overflow-x-auto scrollbar-hide">
-            {ts.length ? ts.map((pt) => {
-              const max = Math.max(...ts.map((x) => x.net || 0));
-              const h = max ? Math.max(20, ((pt.net || 0) / max) * 180) : 30;
-              return (
-                <div key={pt._id} className="flex flex-col items-center gap-1">
-                  <div className="w-6 bg-emerald-500 rounded-t-sm" style={{ height: `${h}px` }} />
-                  <span className="text-[10px] text-slate-500">{String(pt._id).slice(0, 7)}</span>
-                </div>
-              );
-            }) : (
-              <div className="flex h-full items-center justify-center text-slate-400 text-xs">No sales data yet</div>
-            )}
-          </div>
-          <p className="text-xs text-slate-400 mt-2 text-center">Daily net sales (last period)</p>
+      <div className="mb-7 grid gap-5 lg:grid-cols-[1.6fr_1fr]">
+        <div className="chart-container rounded-2xl border-slate-200 bg-white p-5 shadow-sm">
+          <div className="mb-2 flex items-start justify-between gap-3"><div><span className="chart-title">Sales trend</span><p className="mt-1 text-xs text-slate-500">Real net sales recorded by the selected reporting period</p></div><span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">{ts.length} periods</span></div>
+          {ts.length > 1
+            ? <AreaTrend data={ts.map((point) => ({ label: String(point._id || "").slice(5) || "—", value: Number(point.net || 0) }))} color="emerald" labels={ts.map((point) => String(point._id || "").slice(5) || "—")} height={260} unit="৳ " />
+            : <EmptyChart label="No sales data in this reporting period" height={260} />}
         </div>
 
-        {/* Orders by status */}
-        <div className="chart-container">
-          <span className="chart-title">Orders by Status</span>
-          <div className="space-y-3">
-            {orderStatuses.length ? orderStatuses.slice(0, 6).map(([status, count]) => (
-              <div key={status} className="flex items-center gap-3">
-                <div className="w-24 bg-slate-100 rounded-full h-2.5 overflow-hidden">
-                  <div className="bg-indigo-600 h-full" style={{ width: `${Math.min(100, (count / Math.max(1, t.orders || 1)) * 100)}%` }} />
-                </div>
-                <span className="text-sm text-slate-600 capitalize">{status.replace(/-/g, " ")}</span>
-                <span className="ml-auto text-sm font-semibold text-slate-900">{count}</span>
-              </div>
-            )) : <p className="py-8 text-center text-sm text-slate-400">No order data yet</p>}
-          </div>
+        <div className="chart-container rounded-2xl border-slate-200 bg-white p-5 shadow-sm">
+          <div className="mb-3"><span className="chart-title">Order status mix</span><p className="mt-1 text-xs text-slate-500">Live counts across order statuses</p></div>
+          {orderStatuses.length
+            ? <Donut data={orderStatuses.slice(0, 6).map(([status, count]) => ({ label: status.replace(/-/g, " "), value: Number(count) || 0 }))} centerLabel="Orders" centerValue={moneyFmt(t.orders || 0)} size={220} />
+            : <EmptyChart label="No order status data yet" height={220} />}
         </div>
 
         {/* Quick actions */}
@@ -302,9 +339,9 @@ export default function AdminDashboard() {
 
       {/* Recent activity / low stock */}
       <div className="grid gap-5 lg:grid-cols-2">
-        <div className="chart-container">
+        <div className="chart-container rounded-2xl border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between mb-4">
-            <span className="chart-title">Low Stock Alerts</span>
+            <span className="chart-title">Low stock alerts</span>
             <Button variant="outline" size="sm" onClick={() => navigate("/admin/inventory")}>View all <ArrowRight className="w-3 h-3 ml-1" /></Button>
           </div>
           {(inv.lowStockProducts || []).length ? (
@@ -327,9 +364,9 @@ export default function AdminDashboard() {
           )}
         </div>
 
-        <div className="chart-container">
+        <div className="chart-container rounded-2xl border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between mb-4">
-            <span className="chart-title">Today's Performance</span>
+            <span className="chart-title">Today's performance</span>
           </div>
           <div className="space-y-4">
             <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-100">

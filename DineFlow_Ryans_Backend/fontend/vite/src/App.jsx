@@ -64,7 +64,6 @@ const ChartOfAccounts = lazy(() => import("./page/admin/ChartOfAccounts"));
 const JournalEntries = lazy(() => import("./page/admin/JournalEntries"));
 
 const StaffLayout = lazy(() => import("./componant/StaffLayout"));
-const StaffLogin = lazy(() => import("./page/staff/StaffLogin"));
 const Staff403 = lazy(() => import("./page/staff/Staff403"));
 const StaffDashboard = lazy(() => import("./page/staff/StaffDashboard"));
 const ResourceDetail = lazy(() => import("./page/staff/ResourceDetail"));
@@ -147,12 +146,7 @@ const StaffShell = () => {
   const { userInfo } = useAuth();
   const location = useLocation();
   if (!userInfo) {
-    return location.pathname === "/staff/login"
-      ? <Outlet />
-      : <Navigate to="/staff/login" replace />;
-  }
-  if (location.pathname === "/staff/login") {
-    return <Navigate to="/staff/dashboard" replace />;
+    return <Navigate to="/login?tab=staff" replace />;
   }
   return (
     <WorkspaceProvider>
@@ -234,7 +228,7 @@ const App = () => {
       {/* Staff portal */}
       <Route element={<StaffShell />}>
         <Route path="/staff" element={<Navigate to="/staff/dashboard" replace={true} />} />
-        <Route path="/staff/login" element={<StaffLogin />} />
+        <Route path="/staff/login" element={<Navigate to="/login?tab=staff" replace />} />
         <Route path="/staff/403" element={<Staff403 />} />
         <Route path="/staff/dashboard" element={<StaffDashboardPage />} />
         <Route path="/staff/dashboard/orders/:metric" element={<AdminDrilldown kind="orders" />} />

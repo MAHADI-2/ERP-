@@ -23,7 +23,7 @@ const Staff403 = () => {
           <button onClick={handleBackToDashboard} className="px-4 py-2 bg-[#0b132b] text-white rounded-xl text-sm font-medium hover:bg-[#111827]">
             Back to dashboard
           </button>
-          <button onClick={() => { logout(); navigate("/staff/login", { replace: true }); }} className="px-4 py-2 border border-slate-300 rounded-xl text-sm text-slate-700 hover:bg-slate-50">
+          <button onClick={() => { logout(); navigate("/login?tab=staff", { replace: true }); }} className="px-4 py-2 border border-slate-300 rounded-xl text-sm text-slate-700 hover:bg-slate-50">
             Sign in as another employee
           </button>
         </div>

@@ -6,7 +6,7 @@ import {
   Banknote, Mail, Phone, User, Receipt, Ticket,   UserCircle, Headphones, Megaphone,
   FileText, Activity, BarChart, GitBranch, Sliders, ClipboardList, Box, MapPin,
   Target, Lock, Book, Barcode, Share2, LogOut, Bell, Search, Menu, X, ChevronRight,
-  Clock3,
+  Clock3, Home,
 } from "lucide-react";
 import API from "../services/api";
 import { useAuth } from "../context/AuthContext";
@@ -19,7 +19,7 @@ const ICONS = {
   Banknote, Mail, Phone, User, Receipt, Ticket, UserCircle, Headphones, Megaphone,
   FileText, Activity, BarChart, GitBranch, Sliders, ClipboardList, Box, MapPin,
   Target, Lock, Book, Barcode, Share2,
-  Clock3,
+  Clock3, Home,
 };
 const resolveIcon = (name) => ICONS[name] || Package;
 
@@ -68,7 +68,7 @@ const StaffLayout = () => {
     authLogout();
     setSidebarOpen(false);
     setAccountOpen(false);
-    navigate("/staff/login");
+    navigate("/login?tab=staff");
   };
 
   const loadNotifications = useCallback(async () => {
@@ -118,7 +118,7 @@ const StaffLayout = () => {
           <Shield className="mx-auto h-10 w-10 text-rose-500 mb-3" />
           <h2 className="text-lg font-bold text-slate-900 mb-1">Staff portal access only</h2>
           <p className="text-sm text-slate-500 mb-6">Customer accounts cannot open /staff. Please log in with an employee account.</p>
-          <Link to="/staff/login" className="px-4 py-2 bg-[#0b132b] text-white rounded-xl text-sm font-medium hover:bg-[#111827]">Go to staff login</Link>
+          <Link to="/login?tab=staff" className="px-4 py-2 bg-[#0b132b] text-white rounded-xl text-sm font-medium hover:bg-[#111827]">Go to staff login</Link>
         </div>
       </div>
     );
@@ -217,6 +217,10 @@ const StaffLayout = () => {
             <Link to={homeRoute} className="flex items-center gap-1.5">
               <Building className="w-5 h-5 text-emerald-400" />
               <span className="font-bold text-sm tracking-tight">ECOM<span className="text-emerald-400">Staff</span></span>
+            </Link>
+            <Link to="/" className="ml-2 flex items-center gap-1 rounded-lg border border-transparent px-2 py-1.5 text-xs font-medium text-white hover:bg-white/10 transition md:px-3 md:py-2 md:text-sm">
+              <Home className="w-4 h-4" />
+              <span className="hidden md:inline">Back to Home</span>
             </Link>
           </div>
           <div className="hidden md:flex items-center gap-8">

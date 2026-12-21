@@ -1,9 +1,33 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, LockKeyhole, Mail, Phone, RefreshCw, ShieldCheck, UserRound } from "lucide-react";
+import {
+  ArrowLeft,
+  LockKeyhole,
+  Mail,
+  Phone,
+  RefreshCw,
+  ShieldCheck,
+  UserRound,
+  User,
+  Shield,
+  Truck,
+  Building,
+  Boxes,
+  Package,
+  CreditCard,
+  Users,
+  Timer,
+  FileText,
+  Megaphone,
+  CalendarClock,
+  Lock,
+  ArrowRight,
+  AlertCircle,
+} from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import AuthLayout from "../componant/auth/AuthLayout";
 import { getLoginContactError } from "../utils/authValidation";
+import { staffLoginCredentials } from "../utils/staffLoginCredentials";
 
 const inputClassName = "w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10";
 const iconInputClassName = `${inputClassName} pl-11`;
@@ -14,7 +38,26 @@ const countryCodes = [
   { label: "United Arab Emirates (+971)", value: "+971" },
 ];
 
-const AuthPage = () => {
+const STAFF_DEMO_ROLES = [
+  { role: "admin", label: "Admin", icon: User },
+  { role: "business-owner", label: "Business Owner", icon: Shield },
+  { role: "branch-manager", label: "Branch Manager", icon: Building },
+  { role: "operations-manager", label: "Operations Manager", icon: Truck },
+  { role: "warehouse-manager", label: "Warehouse Manager", icon: Boxes },
+  { role: "warehouse-operator", label: "Warehouse Operator", icon: Package },
+  { role: "delivery-coordinator", label: "Delivery Coordinator", icon: Truck },
+  { role: "accountant", label: "Accountant", icon: CreditCard },
+  { role: "customer-support-agent", label: "Customer Support", icon: Users },
+  { role: "procurement-manager", label: "Procurement Manager", icon: FileText },
+  { role: "product-manager", label: "Product Manager", icon: Megaphone },
+  { role: "marketing-manager", label: "Marketing Manager", icon: CalendarClock },
+  { role: "sales-representative", label: "Sales Representative", icon: Users },
+];
+
+const demoMode = import.meta.env.VITE_DEMO_MODE === "true";
+const demoPassword = import.meta.env.VITE_DEMO_PASSWORD || "";
+
+const CustomerLogin = () => {
   const { login, registration, verifyOtp, verifyLoginOtp, sendLoginOtp, resendOtp } = useAuth();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -181,19 +224,16 @@ const AuthPage = () => {
   const otpDestination = verification?.contact?.email || verification?.contact?.phone || "";
   const isRegistering = !isVerifying && location.pathname === "/register";
 
+  const fillDemoCustomer = () => {
+    setChannel("email");
+    setMode("password");
+    setContact("customer@demo.com");
+    setPassword(demoPassword);
+    setError("");
+  };
+
   return (
-    <AuthLayout
-      eyebrow={isVerifying ? "Secure verification" : isRegistering ? "New customer" : "Welcome back"}
-      title={isVerifying ? "Verify your account" : isRegistering ? "Create your account" : "Sign in to your account"}
-      description={
-        isVerifying
-          ? `Enter the one-time code sent to ${otpDestination}.`
-          : isRegistering
-            ? "Create an account to make your shopping experience easier."
-            : "Sign in to continue shopping at ECOM."
-      }
-      verificationStep={isVerifying}
-    >
+    <>
       {isVerifying ? (
         <form onSubmit={submitOtp} className="space-y-5">
           {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
@@ -284,7 +324,7 @@ const AuthPage = () => {
         <div>
           <div className="mb-5 grid grid-cols-2 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Choose sign-in method">
             <button type="button" role="tab" aria-selected={channel === "mobile"} onClick={() => selectChannel("mobile")} className={`min-h-11 rounded-lg px-3 text-sm font-bold transition ${channel === "mobile" ? "bg-[#0b132b] text-white shadow" : "text-slate-600 hover:text-slate-900"}`}>Login with mobile</button>
-            <button type="button" role="tab" aria-selected={channel === "email"} onClick={() => selectChannel("email")} className={`min-h-11 rounded-lg px-3 text-sm font-bold transition ${channel === "email" ? "bg-[#0b132b] text-white shadow" : "text-slate-600 hover:text-slate-900"}`}>Login with email</button>
+            <button type="button" role="tab" aria-selected={channel === "email"} onClick={() => selectChannel("email")} className={`min-h-11 rounded-lg px-3 text-sm font-bold transition ${channel === "email" ? "bg-[#0b132b] text-white shadow" : "text-slate-600 hover:text-slate-900"}`}>Login with Email</button>
           </div>
           <div className="mb-5 flex gap-5 border-b border-slate-200" role="tablist" aria-label="Choose password or OTP">
             {["password", "otp"].map((item) => (
@@ -323,7 +363,25 @@ const AuthPage = () => {
           </form>
         </div>
       )}
-    </AuthLayout>
+
+      {demoMode && (
+        <div className="mt-8 pt-6 border-t border-slate-200">
+          <h3 className="text-sm font-semibold text-slate-700 mb-3">Demo login</h3>
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={fillDemoCustomer}
+              className="flex flex-col items-center gap-1 px-2 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium text-slate-600 transition hover:bg-emerald-50 hover:border-emerald-200 hover:text-emerald-700"
+              title="Customer"
+            >
+              <User className="h-4 w-4" aria-hidden="true" />
+              <span className="leading-tight">Customer</span>
+            </button>
+          </div>
+          <p className="mt-3 text-[10px] text-slate-400 text-center">Password: {demoPassword}</p>
+        </div>
+      )}
+    </>
   );
 };
 
@@ -358,4 +416,155 @@ const ContactField = ({ channel, contact, countryCode, onContactChange, onCountr
   </div>
 );
 
-export default AuthPage;
+const StaffLoginTab = () => {
+  const navigate = useNavigate();
+  const { login, logout } = useAuth();
+  const [contact, setContact] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const handleSubmit = useCallback(async (e) => {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+    try {
+      const res = await login(staffLoginCredentials(contact, password));
+      const user = res?.data?.user || res?.user || {};
+      if (!user || user.role === "user") {
+        logout();
+        throw new Error("Staff accounts only. Customer accounts cannot access the staff portal.");
+      }
+      navigate("/staff/dashboard", { replace: true });
+    } catch (err) {
+      logout();
+      setError(err.message || "Login failed. Check your email/phone and password.");
+    } finally {
+      setLoading(false);
+    }
+  }, [contact, password, login, logout, navigate]);
+
+  const fillDemo = (role) => {
+    setContact(`${role}@demo.com`);
+    setPassword(demoPassword);
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-2 mb-2">
+        <Building className="w-5 h-5 text-emerald-600" />
+        <span className="text-lg font-bold tracking-tight text-slate-900">ECOM<span className="text-emerald-600">ERP</span> Staff</span>
+      </div>
+      <p className="text-xs sm:text-sm text-slate-600 mb-3">Employee access to the internal ERP portal. Customers cannot sign in here.</p>
+
+      {error && (
+        <div className="mb-3 rounded-lg bg-rose-50 border border-rose-200 p-3 text-sm text-rose-800">
+          <AlertCircle className="w-3.5 h-3.5 mr-2" /> {error}
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="space-y-3">
+        <div>
+          <label className="block text-xs sm:text-sm font-medium text-slate-700 mb-1">Email or mobile number</label>
+          <div className="relative">
+            <Mail className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
+            <input
+              type="text"
+              autoComplete="email"
+              value={contact}
+              onChange={(e) => setContact(e.target.value)}
+              className="w-full pl-9 pr-4 h-9 sm:h-10 border border-slate-300 rounded-lg text-slate-900 text-xs sm:text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
+              placeholder="name@example.com or +8801XXXXXXXXX"
+            />
+          </div>
+        </div>
+        <div>
+          <label className="block text-xs sm:text-sm font-medium text-slate-700 mb-1">Password</label>
+          <div className="relative">
+            <Lock className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
+            <input
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full pl-9 pr-4 h-9 sm:h-10 border border-slate-300 rounded-lg text-slate-900 text-xs sm:text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
+            />
+          </div>
+        </div>
+        <button
+          type="submit"
+          disabled={loading}
+          className="w-full h-10 bg-[#0b132b] text-white rounded-lg font-medium text-xs sm:text-sm disabled:opacity-60 hover:bg-[#111827] transition"
+        >
+          {loading ? <span className="flex items-center justify-center gap-2"><ArrowRight className="w-4 h-4 animate-spin" /> Signing in...</span> : "Sign in to portal"}
+        </button>
+      </form>
+
+      {demoMode && (
+        <div className="mt-4 pt-4 border-t border-slate-200">
+          <h3 className="text-xs sm:text-sm font-semibold text-slate-700 mb-2">Demo login</h3>
+          <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+            {STAFF_DEMO_ROLES.map(({ role, label, icon: Icon }) => (
+              <button
+                key={role}
+                type="button"
+                onClick={() => fillDemo(role)}
+                disabled={loading}
+                className="flex flex-col items-center gap-0.5 px-1.5 py-2 rounded-lg border border-slate-200 bg-slate-50 text-[10px] sm:text-xs font-medium text-slate-600 transition hover:bg-emerald-50 hover:border-emerald-200 hover:text-emerald-700 disabled:opacity-50"
+                title={label}
+              >
+                <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
+                <span className="leading-tight">{label}</span>
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 text-[9px] sm:text-[10px] text-slate-400 text-center">Password: {demoPassword}</p>
+        </div>
+      )}
+
+      <p className="mt-4 text-center text-xs sm:text-sm text-slate-500">
+        Not an employee?{" "}
+        <Link to="/login?tab=customer" className="text-emerald-600 hover:underline font-medium">Customer login</Link>
+      </p>
+    </div>
+  );
+};
+
+const LoginPage = () => {
+  const [searchParams] = useSearchParams();
+  const [tab, setTab] = useState(searchParams.get("tab") || "customer");
+  const navigate = useNavigate();
+
+  const switchTab = (nextTab) => {
+    setTab(nextTab);
+    navigate(`/login?tab=${nextTab}`, { replace: true });
+  };
+
+  return (
+    <AuthLayout
+      eyebrow="Welcome back"
+      title="Sign in to your account"
+      description="Sign in to continue shopping at ECOM."
+    >
+      <div className="flex flex-col space-y-3 sm:space-y-4">
+        <div className="flex border-b border-slate-200">
+          <button
+            onClick={() => switchTab("customer")}
+            className={`flex-1 py-2.5 sm:py-3 border-b-2 font-medium text-sm transition ${tab === "customer" ? "border-emerald-600 text-emerald-700" : "border-transparent text-slate-500 hover:text-slate-700"}`}
+          >
+            Customer
+          </button>
+          <button
+            onClick={() => switchTab("staff")}
+            className={`flex-1 py-2.5 sm:py-3 border-b-2 font-medium text-sm transition ${tab === "staff" ? "border-emerald-600 text-emerald-700" : "border-transparent text-slate-500 hover:text-slate-700"}`}
+          >
+            Staff
+          </button>
+        </div>
+        {tab === "customer" ? <CustomerLogin /> : <StaffLoginTab />}
+      </div>
+    </AuthLayout>
+  );
+};
+
+export default LoginPage;

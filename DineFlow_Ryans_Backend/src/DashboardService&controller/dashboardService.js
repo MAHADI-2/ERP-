@@ -748,6 +748,7 @@ const warehouseFilterFor = async (user) => {
 
 const commonAggregates = async (warehouseFilter, dateRangeMatch) => {
   const baseValid = { ...warehouseFilter, ...NOT_CANCELLED };
+  const salesSeriesMatch = { ...warehouseFilter, ...NOT_CANCELLED, createdAt: dateRangeMatch };
   const todayStart = dhakaToday();
   const todayEnd = new Date(todayStart.getTime() + DAY_MS - 1);
   const todayMatch = { ...warehouseFilter, createdAt: { $gte: todayStart, $lte: todayEnd } };
@@ -769,6 +770,7 @@ const commonAggregates = async (warehouseFilter, dateRangeMatch) => {
     openTicketsAgg,
     activeEmployeesAgg,
     suspendedEmployeesAgg,
+    salesTimeSeries,
   ] = await Promise.all([
     Order.countDocuments(baseValid),
     Order.countDocuments({ ...baseValid, orderStatus: { $in: ["pending", "confirmed", "processing", "picking", "packed", "ready-for-dispatch", "shipped", "out-for-delivery"] } }),
@@ -790,6 +792,17 @@ const commonAggregates = async (warehouseFilter, dateRangeMatch) => {
       ...(warehouseFilter.warehouse ? {} : {}),
     }),
     User.countDocuments({ role: { $in: EMPLOYEE_ROLES }, status: "suspended", ...(warehouseFilter.warehouse ? {} : {}) }),
+    Order.aggregate([
+      { $match: salesSeriesMatch },
+      {
+        $group: {
+          _id: timeBucketExpression("monthly").key,
+          revenue: { $sum: numericExpression("$total") },
+          orders: { $sum: 1 },
+        },
+      },
+      { $sort: { _id: 1 } },
+    ]),
   ]);
 
   const { grossSales, discounts, refunds, netSales, cogs, grossProfit } = financialMetrics;
@@ -845,6 +858,7 @@ const commonAggregates = async (warehouseFilter, dateRangeMatch) => {
       activeEmployees: activeEmployeesAgg,
       suspendedEmployees: suspendedEmployeesAgg,
     },
+    timeSeries: salesTimeSeries,
     inventory: {
       totalPhysicalStock: totalPhysical,
       totalReservedStock: totalReserved,

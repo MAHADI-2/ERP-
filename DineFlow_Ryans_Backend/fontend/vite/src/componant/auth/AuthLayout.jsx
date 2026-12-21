@@ -17,20 +17,20 @@ const AuthLayout = ({ eyebrow, title, description, verificationStep = false, chi
           <LockScene targetRef={panelRef} />
         </Suspense>
 
-        <div className="relative z-10">
+          <div className="relative z-10">
           <Link to="/" className="inline-flex items-center gap-2 text-xl font-black tracking-wide lg:text-lg">
             <span className="rounded-md bg-emerald-400 px-2 py-1 text-[#0b132b]">ECOM</span>
           </Link>
-          <div className="mt-5 hidden max-w-sm lg:block">
-            <p className="text-sm font-semibold text-emerald-300">
+          <div className="mt-5 hidden xl:block max-w-sm">
+            <p className="text-xs sm:text-sm font-semibold text-emerald-300">
               {verificationStep ? "নিরাপদ ইমেইল যাচাই" : "আপনার পছন্দের প্রযুক্তি, এক জায়গায়"}
             </p>
-            <h2 className="mt-2 text-3xl font-bold leading-tight tracking-tight lg:text-2xl">
+            <h2 className="mt-2 text-2xl sm:text-3xl font-bold leading-tight tracking-tight lg:text-3xl xl:text-4xl">
               {verificationStep
                 ? "আপনার অ্যাকাউন্ট সুরক্ষায় আর মাত্র একটি ধাপ।"
                 : "কেনাকাটার অভিজ্ঞতা হোক আরও সহজ ও আনন্দের।"}
             </h2>
-            <p className="mt-3 text-sm leading-6 text-slate-300">
+            <p className="mt-3 text-[11px] sm:text-sm leading-6 text-slate-300">
               {verificationStep
                 ? "ইমেইলে পাঠানো একবার ব্যবহারযোগ্য কোড দিয়ে আপনার ঠিকানাটি নিশ্চিত করুন।"
                 : "অ্যাকাউন্ট তৈরি করুন, পছন্দের পণ্য খুঁজুন এবং আপনার কেনাকাটা উপভোগ করুন।"}
@@ -38,16 +38,16 @@ const AuthLayout = ({ eyebrow, title, description, verificationStep = false, chi
           </div>
         </div>
 
-        <div className="relative z-10 mt-5 flex items-center justify-between gap-4 lg:mt-6">
+        <div className="relative z-10 mt-5 sm:mt-8 flex items-center justify-between gap-4 lg:mt-6">
           <div className="flex items-center gap-3">
             <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/10 text-emerald-300 ring-1 ring-white/10">
               {verificationStep ? <MailCheck className="h-5 w-5" /> : <ShoppingBag className="h-5 w-5" />}
             </span>
             <div className="hidden sm:block">
-              <p className="text-sm font-semibold">
+              <p className="text-xs sm:text-sm font-semibold">
                 {verificationStep ? "ইমেইল ঠিকানা যাচাই" : "বিশ্বস্ত অনলাইন স্টোর"}
               </p>
-              <p className="mt-0.5 text-xs text-slate-400">
+              <p className="mt-0.5 text-[10px] sm:text-xs text-slate-400">
                 {verificationStep ? "আপনার অ্যাকাউন্টের নিরাপত্তায়" : "নিরাপদ ও সহজ অ্যাকাউন্ট"}
               </p>
             </div>

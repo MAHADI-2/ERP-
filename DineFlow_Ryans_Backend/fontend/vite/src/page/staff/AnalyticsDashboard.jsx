@@ -70,21 +70,26 @@ const LineChart = ({ data, width = 320, height = 160, color = "#10b981", label }
     return `${x},${y}`;
   }).join(" ");
 
-  const areaPoints = [...points, `${padding + (data.length - 1) * step},${padding + plotH}`, `${padding},${padding + plotH}`].join(" ");
+  const areaPoints = `${padding},${padding + plotH} ${points} ${padding + (data.length - 1) * step},${padding + plotH}`;
+  const gradId = `grad-${(label || "chart").replace(/[^a-z0-9]/gi, "-")}`;
 
   return (
     <div className="w-full">
       <svg width={width} height={height} className="w-full h-full" role="img" aria-label={label || "Chart"}>
         <defs>
-          <linearGradient id={`grad-${label || "chart"}-${Math.random()}`} x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor={color} stopOpacity="0.35" />
-            <stop offset="100%" stopColor={color} stopOpacity="0" />
+            <stop offset="100%" stopColor={color} stopOpacity="0.02" />
           </linearGradient>
         </defs>
-        <path d={`M${areaPoints}`} fill={`url(#grad-${label || "chart"})`} />
-        <path d={`M${points}`} fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+        {[0, 0.25, 0.5, 0.75, 1].map((t) => {
+          const y = padding + plotH - t * plotH;
+          return <line key={t} x1={padding} x2={width - padding} y1={y} y2={y} stroke="#e2e8f0" strokeDasharray="4 4" />;
+        })}
+        <polygon points={areaPoints} fill={`url(#${gradId})`} />
+        <polyline points={points} fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
         {data.map((d, i) => (
-          <circle key={i} cx={padding + i * step} cy={padding + plotH - ((d.value - min) / range) * plotH} r={3} fill={color} />
+          <circle key={i} cx={padding + i * step} cy={padding + plotH - ((d.value - min) / range) * plotH} r={3} fill={color} stroke="#fff" strokeWidth="1.5" />
         ))}
       </svg>
       <div className="mt-2 flex justify-between text-[10px] text-slate-400">
@@ -172,20 +177,23 @@ export default function AnalyticsDashboard() {
   const role = localStorage.getItem("role") || "";
   const canViewFinance = role === "admin" || role === "accountant" || role === "business-owner";
 
-  const kpis = [
-    { label: "Total Sales", value: formatMoney(cur("revenue")), change: ch("revenue"), trend: tr("revenue"), subtitle: "Net sales revenue" },
-    { label: "Total Purchase", value: formatMoney(cur("cogs")), change: ch("cogs"), trend: tr("cogs"), subtitle: "Cost of goods purchased" },
-    { label: "Gross Profit", value: formatMoney(cur("grossProfit")), change: ch("grossProfit"), trend: tr("grossProfit"), subtitle: "Sales minus COGS" },
-    { label: "Net Profit", value: formatMoney(cur("netProfit")), change: ch("netProfit"), trend: tr("netProfit"), subtitle: "After operating expenses" },
-    { label: "Total Expenses", value: formatMoney(cur("expenses")), change: ch("expenses"), trend: tr("expenses"), subtitle: "Operating expenses" },
-    { label: "Outstanding Receivables", value: formatMoney(cur("collectedPayments")), change: ch("collectedPayments"), trend: tr("collectedPayments"), subtitle: "Payments collected" },
-    { label: "Outstanding Payables", value: formatMoney(0), change: 0, trend: "neutral", subtitle: "Supplier payables" },
-    { label: "Inventory Value", value: formatMoney(0), change: 0, trend: "neutral", subtitle: "Stock on hand" },
-    { label: "Low Stock Items", value: "0", change: 0, trend: "neutral", subtitle: "Below reorder level" },
-    { label: "Total Orders", value: String(Math.round(cur("orders"))), change: ch("orders"), trend: tr("orders"), subtitle: "Delivered orders" },
-    { label: "Pending Orders", value: "0", change: 0, trend: "neutral", subtitle: "Awaiting fulfillment" },
-    { label: "Cash & Bank Balance", value: formatMoney(cur("collectedPayments")), change: 0, trend: "neutral", subtitle: "Available cash" },
+  const kpiDefinitions = [
+    ["revenue", "Net sales", "Delivered sales revenue"],
+    ["orders", "Orders", "Delivered orders"],
+    ["cogs", "Cost of goods", "Cost of goods sold"],
+    ["grossProfit", "Gross profit", "Sales less cost of goods"],
+    ["netProfit", "Net profit", "After operating expenses"],
+    ["expenses", "Operating expenses", "Recorded operating expenses"],
+    ["collectedPayments", "Collected payments", "Payments collected"],
+    ["pendingCOD", "Pending COD", "Awaiting collection"],
   ];
+  const kpis = kpiDefinitions.filter(([key]) => m[key]).map(([key, label, subtitle]) => ({
+    label,
+    value: key === "orders" ? String(Math.round(cur(key))) : formatMoney(cur(key)),
+    change: ch(key),
+    trend: tr(key),
+    subtitle,
+  }));
 
   return (
     <div className="min-h-screen bg-[#f8fafc] p-4 sm:p-6 lg:p-8">
@@ -235,81 +243,32 @@ export default function AnalyticsDashboard() {
           ))}
         </div>
 
-        {/* Charts */}
-        <div className="lg:col-span-8 space-y-4">
-          <Card title="Sales Overview">
-            <LineChart
-              data={[
-                { label: "Week 1", value: cur("revenue") * 0.8 },
-                { label: "Week 2", value: cur("revenue") * 0.9 },
-                { label: "Week 3", value: cur("revenue") * 1.1 },
-                { label: "Week 4", value: cur("revenue") },
-              ]}
-              color="#10b981"
-              label="Sales Overview"
-            />
+        {/* The comparison endpoint supplies current and previous period aggregates, not a bucketed time series. */}
+        <div className="space-y-4 lg:col-span-8">
+          <Card title="Sales performance" value={periodLabel}>
+            <p className="mb-2 text-xs text-slate-500">Net sales · current period compared with the previous period</p>
+            <BarChart data={[{ label: "Previous", value: prev("revenue") }, { label: "Current", value: cur("revenue") }]} color="#059669" label="Net sales current and previous period" />
           </Card>
-          <Card title="Revenue Overview">
-            <LineChart
-              data={[
-                { label: "Jan", value: cur("revenue") * 0.7 },
-                { label: "Feb", value: cur("revenue") * 0.85 },
-                { label: "Mar", value: cur("revenue") * 0.95 },
-                { label: "Apr", value: cur("revenue") },
-              ]}
-              color="#3b82f6"
-              label="Revenue Overview"
-            />
+          <Card title="Income & operating expenses" value={periodLabel}>
+            <BarChart data={[{ label: "Net sales", value: cur("revenue") }, { label: "Expenses", value: cur("expenses") }]} color="#4f46e5" label="Net sales and recorded operating expenses" />
           </Card>
-          <Card title="Cash Flow">
-            <LineChart
-              data={[
-                { label: "M1", value: cur("collectedPayments") * 0.6 },
-                { label: "M2", value: cur("collectedPayments") * 0.8 },
-                { label: "M3", value: cur("collectedPayments") * 1.0 },
-              ]}
-              color="#8b5cf6"
-              label="Cash Flow"
-            />
-          </Card>
-          <Card title="Monthly Income & Expense">
-            <div className="grid grid-cols-2 gap-3">
-              <BarChart
-                data={[{ label: "Income", value: cur("revenue") }, { label: "Expense", value: cur("expenses") }]}
-                color="#10b981"
-                label="Income & Expense"
-              />
-              <BarChart
-                data={[{ label: "Profit", value: cur("netProfit") > 0 ? cur("netProfit") : 0 }, { label: "Loss", value: cur("netProfit") < 0 ? Math.abs(cur("netProfit")) : 0 }]}
-                color="#3b82f6"
-                label="Profit & Loss"
-              />
+          <Card title="Profit comparison" value={periodLabel}>
+            <div className="grid gap-4 md:grid-cols-2">
+              <div><p className="mb-2 text-xs font-medium text-slate-500">Gross profit · current vs previous</p><BarChart data={[{ label: "Previous", value: prev("grossProfit") }, { label: "Current", value: cur("grossProfit") }]} color="#0ea5e9" label="Gross profit comparison" /></div>
+              <div><p className="mb-2 text-xs font-medium text-slate-500">Net profit · current vs previous</p><BarChart data={[{ label: "Previous", value: prev("netProfit") }, { label: "Current", value: cur("netProfit") }]} color="#8b5cf6" label="Net profit comparison" /></div>
             </div>
           </Card>
         </div>
 
-        {/* Secondary widgets */}
-        <div className="lg:col-span-4 space-y-4">
-          <Card title="Purchase Fulfillment">
-            <BarChart
-              data={[{ label: "Fulfilled", value: cur("orders") * 0.8 }, { label: "Pending", value: cur("orders") * 0.2 }]}
-              color="#f59e0b"
-              label="Purchase Fulfillment"
-            />
+        <div className="space-y-4 lg:col-span-4">
+          <Card title="Order volume" value={periodLabel}>
+            <BarChart data={[{ label: "Previous", value: prev("orders") }, { label: "Current", value: cur("orders") }]} color="#0ea5e9" label="Order count current and previous period" />
           </Card>
-          <Card title="Purchase by Supplier">
-            <BarChart
-              data={[{ label: "Supplier A", value: cur("cogs") * 0.4 }, { label: "Supplier B", value: cur("cogs") * 0.35 }, { label: "Supplier C", value: cur("cogs") * 0.25 }]}
-              color="#6366f1"
-              label="Purchase by Supplier"
-            />
+          <Card title="Payment collection" value={periodLabel}>
+            <BarChart data={[{ label: "Previous", value: prev("collectedPayments") }, { label: "Current", value: cur("collectedPayments") }]} color="#8b5cf6" label="Collected payment current and previous period" />
           </Card>
-          <Card title="Item-wise Sales">
-            <BarChart
-              data={[{ label: "Item 1", value: cur("revenue") * 0.4 }, { label: "Item 2", value: cur("revenue") * 0.3 }, { label: "Item 3", value: cur("revenue") * 0.3 }]}
-              color="#ec4899"
-              label="Item-wise Sales"
-            />
+          <Card title="Pending COD" value={periodLabel}>
+            <BarChart data={[{ label: "Previous", value: prev("pendingCOD") }, { label: "Current", value: cur("pendingCOD") }]} color="#d97706" label="Pending COD current and previous period" />
           </Card>
         </div>
       </div>
@@ -317,33 +276,8 @@ export default function AnalyticsDashboard() {
       {/* Role-restricted financial section */}
       {canViewFinance && (
         <section className="mt-8 grid grid-cols-1 lg:grid-cols-4 gap-4">
-          <Card title="Accounts Payable Aging">
-            <div className="space-y-2">
-              <div className="flex justify-between text-sm"><span className="text-slate-500">Current</span><span className="font-medium">{formatMoney(cur("cogs") * 0.5)}</span></div>
-              <div className="flex justify-between text-sm"><span className="text-slate-500">1-30 days</span><span className="font-medium">{formatMoney(cur("cogs") * 0.3)}</span></div>
-              <div className="flex justify-between text-sm"><span className="text-slate-500">31-60 days</span><span className="font-medium">{formatMoney(cur("cogs") * 0.15)}</span></div>
-              <div className="flex justify-between text-sm"><span className="text-slate-500">60+ days</span><span className="font-medium text-rose-600">{formatMoney(cur("cogs") * 0.05)}</span></div>
-            </div>
-          </Card>
-          <Card title="Accounts Receivable Aging">
-            <div className="space-y-2">
-              <div className="flex justify-between text-sm"><span className="text-slate-500">Current</span><span className="font-medium">{formatMoney(cur("collectedPayments") * 0.6)}</span></div>
-              <div className="flex justify-between text-sm"><span className="text-slate-500">1-30 days</span><span className="font-medium">{formatMoney(cur("collectedPayments") * 0.3)}</span></div>
-              <div className="flex justify-between text-sm"><span className="text-slate-500">31-60 days</span><span className="font-medium">{formatMoney(cur("collectedPayments") * 0.1)}</span></div>
-            </div>
-          </Card>
-          <Card title="Balance Sheet Summary">
-            <div className="space-y-2">
-              <div className="flex justify-between text-sm border-b pb-1"><span className="text-slate-500">Assets</span><span className="font-medium">{formatMoney(cur("revenue") * 1.2)}</span></div>
-              <div className="flex justify-between text-sm border-b pb-1"><span className="text-slate-500">Liabilities</span><span className="font-medium">{formatMoney(cur("cogs") * 0.8)}</span></div>
-              <div className="flex justify-between text-sm"><span className="text-slate-500">Equity</span><span className="font-medium text-emerald-600">{formatMoney((cur("revenue") * 1.2) - (cur("cogs") * 0.8))}</span></div>
-            </div>
-          </Card>
-          <Card title="General Ledger Summary">
-            <div className="space-y-2">
-              <div className="flex justify-between text-sm"><span className="text-slate-500">Debits</span><span className="font-medium">{formatMoney(cur("expenses") + cur("cogs"))}</span></div>
-              <div className="flex justify-between text-sm"><span className="text-slate-500">Credits</span><span className="font-medium">{formatMoney(cur("revenue"))}</span></div>
-            </div>
+          <Card title="Financial comparisons">
+            <p className="text-sm leading-6 text-slate-600">The comparison service provides period totals for revenue, cost of goods, expenses, collected payments and profit. Aging buckets, supplier balances and a ledger breakdown are not included in this dashboard response.</p>
           </Card>
         </section>
       )}

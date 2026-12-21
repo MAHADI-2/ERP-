@@ -251,7 +251,7 @@ export const setPurchaseApprovalDelegates = async (delegateIds, actor, req = nul
   const record = await PurchaseApprovalDelegate.findOneAndUpdate(
     { company: actor.company },
     { $set: { delegates: ids, updatedBy: actor._id } },
-    { upsert: true, new: true, runValidators: true }
+    { upsert: true, returnDocument: "after", runValidators: true }
   ).populate("delegates", "name email role status isBlocked");
   const { invalidateWorkspace } = await import("../EmployeeService&controller/workspaceService.js");
   for (const id of [...(previous?.delegates || []), ...ids]) invalidateWorkspace(id);
