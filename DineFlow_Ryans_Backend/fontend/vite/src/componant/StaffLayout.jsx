@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { Outlet, useLocation, useNavigate, Link } from "react-router-dom";
 import {
   LayoutDashboard, Building, Building2, Warehouse, List, Users, Shield, Settings,
@@ -36,6 +36,9 @@ const StaffLayout = () => {
   const [notifications, setNotifications] = useState([]);
   const [notifLoading, setNotifLoading] = useState(false);
   const [searchText, setSearchText] = useState("");
+  const [notifPulse, setNotifPulse] = useState(false);
+  const sseRef = useRef(null);
+  const pollRef = useRef(null);
 
   const matchRoute = (route) => {
     if (!route) return false;
@@ -87,6 +90,102 @@ const StaffLayout = () => {
   useEffect(() => {
     if (userInfo && isStaff) loadNotifications();
   }, [userInfo, isStaff, loadNotifications]);
+
+  /* ──────────────── SSE real-time notifications ──────────────── */
+  const baseUrl = import.meta.env.VITE_API_BASE_URL || "";
+  const wsBase = baseUrl.replace(/\/api\/v1.*$/, "");
+
+  useEffect(() => {
+    if (!userInfo || !isStaff) return;
+    const token = userInfo.token || "";
+    const sseUrl = `${wsBase}/api/v1/notifications/stream?token=${encodeURIComponent(token)}`;
+
+    let eventSource;
+    let polling = false;
+
+    const startSSE = () => {
+      eventSource = new EventSource(sseUrl);
+      eventSource.onopen = () => {
+        polling = false;
+        if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
+      };
+      eventSource.onmessage = (ev) => {
+        try {
+          const data = JSON.parse(ev.data);
+          if (data.event === "connected") return;
+          if (data.type === "notification") {
+            handleNotificationEvent(data);
+          }
+        } catch { /* ignore malformed SSE data */ }
+      };
+      eventSource.onerror = () => {
+        eventSource.close();
+        eventSource = null;
+        if (!polling) startPolling();
+      };
+      sseRef.current = eventSource;
+    };
+
+    const startPolling = () => {
+      polling = true;
+      loadNotifications();
+      pollRef.current = setInterval(loadNotifications, 30000);
+    };
+
+    const stopPolling = () => {
+      polling = false;
+      if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
+    };
+
+    const handleNotificationEvent = (data) => {
+      const n = {
+        _id: data.id,
+        message: data.message || data.title || "Notification",
+        title: data.title || "",
+        read: false,
+        createdAt: data.createdAt || new Date().toISOString(),
+        url: data.link || "",
+        relatedId: data.relatedId || null,
+        relatedModel: data.relatedModel || null,
+      };
+      setNotifications((current) => [n, ...current].slice(0, 50));
+      setNotifPulse(true);
+      setTimeout(() => setNotifPulse(false), 400);
+
+      // Silent data refresh when on a related page
+      const link = data.link || "";
+      const p = location.pathname;
+      const isRelated =
+        (link && (p === link || p.startsWith(link + "/"))) ||
+        (data.relatedModel === "Order" && (p === "/staff/orders" || p.startsWith("/staff/orders/"))) ||
+        (data.relatedModel === "EmployeeTask" && (p === "/staff/tasks" || p.startsWith("/staff/tasks/") || p === "/staff/my-work")) ||
+        (data.relatedModel === "SupportTicket" && p === "/staff/support-tickets") ||
+        (data.type === "stock" && (p === "/staff/inventory" || p.startsWith("/staff/inventory/")));
+      if (isRelated) {
+        loadNotifications();
+        // Dispatch a custom event so child components can refresh their own data
+        window.dispatchEvent(new CustomEvent("notif:update", { detail: { type: data.type, id: data.id, relatedModel: data.relatedModel } }));
+      }
+    };
+
+    startSSE();
+
+    return () => {
+      stopPolling();
+      if (eventSource) eventSource.close();
+      sseRef.current = null;
+    };
+  }, [userInfo, isStaff, loadNotifications, location.pathname, wsBase]);
+
+  /* Clean up SSE on logout */
+  useEffect(() => {
+    const handleLogout = () => {
+      if (sseRef.current) { sseRef.current.close(); sseRef.current = null; }
+      if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
+    };
+    window.addEventListener("auth:logout", handleLogout);
+    return () => window.removeEventListener("auth:logout", handleLogout);
+  }, []);
 
   if (loading) {
     return <div className="flex h-screen items-center justify-center bg-slate-50 text-slate-500">Loading workspace…</div>;
@@ -239,9 +338,9 @@ const StaffLayout = () => {
               className="relative p-2 text-slate-300 hover:text-white hover:bg-white/10 rounded-lg transition"
               aria-label="Notifications"
             >
-              <Bell className="w-5 h-5" />
+              <Bell className={`w-5 h-5 ${notifPulse ? "animate-pulse" : ""}`} />
               {unreadCount > 0 && (
-                <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-emerald-500 border-2 border-[#0b132b]" />
+                <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-emerald-500 border-2 border-[#0b132b]" />
               )}
             </button>
             <button

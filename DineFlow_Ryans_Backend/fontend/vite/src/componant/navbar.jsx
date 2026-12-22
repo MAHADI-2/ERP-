@@ -18,6 +18,7 @@ import {
   Repeat,
   User,
   UserCircle,
+  Bell,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import MegaMenu from "./MegaMenu";
@@ -68,12 +69,16 @@ const Navbar = () => {
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [cartCount, setCartCount] = useState(0);
   const [wishlistCount, setWishlistCount] = useState(0);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [notifPulse, setNotifPulse] = useState(false);
   const [builderMenuOpen, setBuilderMenuOpen] = useState(false);
   const hoverTimer = useRef(null);
   const navigate = useNavigate();
   const location = useLocation();
   const { userInfo, logout } = useAuth();
   const pcPartCategories = categories.filter(isPcPartCategory);
+  const sseRef = useRef(null);
+  const pollRef = useRef(null);
   const desktopCategories = pcPartCategories.length > 1
     ? (() => {
         const visibleCategories = categories.filter((category) => !isPcPartCategory(category));
@@ -115,6 +120,77 @@ const Navbar = () => {
     window.addEventListener("cart:updated", refreshCartCount);
     return () => window.removeEventListener("cart:updated", refreshCartCount);
   }, [userInfo]);
+
+  /* ──────────────── SSE real-time notifications (customer) ──────────────── */
+  useEffect(() => {
+    if (!userInfo) return;
+    const token = userInfo.token || "";
+    const baseUrl = import.meta.env.VITE_API_BASE_URL || "";
+    const wsBase = baseUrl.replace(/\/api\/v1.*$/, "");
+    const sseUrl = `${wsBase}/api/v1/notifications/stream?token=${encodeURIComponent(token)}`;
+
+    let eventSource;
+    let polling = false;
+
+    const startSSE = () => {
+      eventSource = new EventSource(sseUrl);
+      eventSource.onopen = () => {
+        polling = false;
+        if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
+      };
+      eventSource.onmessage = (ev) => {
+        try {
+          const data = JSON.parse(ev.data);
+          if (data.event === "connected") return;
+          if (data.type === "notification") {
+            setUnreadCount((c) => c + 1);
+            setNotifPulse(true);
+            setTimeout(() => setNotifPulse(false), 400);
+          }
+        } catch { /* ignore */ }
+      };
+      eventSource.onerror = () => {
+        eventSource.close();
+        eventSource = null;
+        if (!polling) startPolling();
+      };
+      sseRef.current = eventSource;
+    };
+
+    const startPolling = () => {
+      polling = true;
+      pollRef.current = setInterval(async () => {
+        try {
+          const res = await API.get("/notifications?limit=5");
+          const arr = Array.isArray(res.data?.data?.items) ? res.data.data.items : [];
+          setUnreadCount(arr.filter((n) => !n.isRead).length);
+        } catch { /* ignore */ }
+      }, 30000);
+    };
+
+    const stopPolling = () => {
+      polling = false;
+      if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
+    };
+
+    startSSE();
+
+    return () => {
+      stopPolling();
+      if (eventSource) eventSource.close();
+      sseRef.current = null;
+    };
+  }, [userInfo]);
+
+  /* Clean up SSE on logout */
+  useEffect(() => {
+    const handleLogout = () => {
+      if (sseRef.current) { sseRef.current.close(); sseRef.current = null; }
+      if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
+    };
+    window.addEventListener("auth:logout", handleLogout);
+    return () => window.removeEventListener("auth:logout", handleLogout);
+  }, []);
 
   const handleSearch = (e) => {
     e.preventDefault();
@@ -308,7 +384,7 @@ const Navbar = () => {
             </button>
             <button
               onClick={() => { if (!userInfo) { navigate("/login"); } else { navigate("/wishlist"); } }}
-              className="relative hidden p-1.5 hover:bg-white/10 rounded-full transition-colors sm:flex" title="Wishlist">
+              className="relative p-1.5 hover:bg-white/10 rounded-full transition-colors" title="Wishlist">
               <Heart className="w-6 h-6 text-white" />
               <span className={`absolute top-0 right-0 bg-red-600 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center font-bold ${wishlistCount > 0 ? "" : "opacity-0"}`}>{wishlistCount}</span>
             </button>
@@ -421,6 +497,23 @@ const Navbar = () => {
             <Link to="/new-arrival" onClick={() => setIsOpen(false)} className="py-1 hover:text-emerald-400">New Arrival</Link>
             <Link to="/stores" onClick={() => setIsOpen(false)} className="py-1 hover:text-emerald-400">Store</Link>
             <Link to="/compare" onClick={() => setIsOpen(false)} className="py-1 hover:text-emerald-400">Compare</Link>
+            <div className="flex items-center gap-2 pt-2 border-t border-slate-800">
+              <button
+                onClick={() => { setIsOpen(false); navigate("/wishlist"); }}
+                className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-emerald-50/50 text-sm text-slate-200 hover:text-white"
+              >
+                <Heart className={`w-4 h-4 ${notifPulse ? "text-emerald-400 animate-pulse" : "text-slate-400"}`} />
+                <span className="font-medium">{wishlistCount > 0 ? `Wishlist (${wishlistCount})` : "Wishlist"}</span>
+                {wishlistCount > 0 && <span className="ml-1 h-2 w-2 rounded-full bg-red-600 text-[10px]" /> }
+              </button>
+              <button
+                className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-700 text-sm text-slate-200 hover:text-white ml-auto"
+              >
+                <Bell className={`w-4 h-4 ${notifPulse ? "animate-pulse" : ""}`} />
+                <span className="font-medium">Notifications</span>
+                {unreadCount > 0 && <span className="ml-1 h-2 w-2 rounded-full bg-emerald-500 text-[10px]" /> }
+              </button>
+            </div>
           </div>
           <nav aria-label="Product categories" className="border-t border-slate-800 pt-3">
             <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Categories</p>

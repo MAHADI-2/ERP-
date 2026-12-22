@@ -32,6 +32,7 @@ import * as customerController from "./CustomerService&controller/customerContro
 import * as campaignController from "./MarketingService&controller/campaignController.js";
 import * as directiveController from "./DirectiveService&controller/directiveController.js";
 import * as notificationController from "./NotificationService&controller/notificationController.js";
+import { notificationsStream } from "./NotificationService&controller/notificationStream.js";
 import * as smsController from "./SMSService&controller/smsController.js";
 import * as expenseController from "./ExpenseService&controller/expenseController.js";
 import * as auditLogController from "./AuditLogService&controller/auditLogController.js";
@@ -554,6 +555,7 @@ router.delete("/directives/:id", AUTH, requirePermission("employee.manage"), dir
 router.get("/notifications", AUTH, notificationController.listNotifications);
 router.patch("/notifications/:id/read", AUTH, notificationController.markNotificationRead);
 router.patch("/notifications/read-all", AUTH, notificationController.markAllNotificationsRead);
+router.get("/notifications/stream", notificationsStream);
 
 // ==================== SMS ====================
 router.get("/sms/config", AUTH, requireEmployeeStatus(), requirePermission("settings.view"), smsController.getSmsConfig);

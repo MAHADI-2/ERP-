@@ -1,5 +1,6 @@
 import Notification from "../model/Notification.js";
 import { auditLog } from "../utils/auditLogger.js";
+import { emitNotificationEvent } from "./notificationStream.js";
 
 export const listNotifications = async (q = {}, user) => {
   const filter = { user: user._id };
@@ -32,5 +33,6 @@ export const markAllNotificationsRead = async (user) => {
 export const createNotification = async ({ user, title, message, type = "info", relatedId, relatedModel, url }, actor, req = null) => {
   const n = await Notification.create({ user, title, message, type, relatedId, relatedModel, url });
   try { await auditLog({ user: actor, action: "notification.create", entity: "Notification", entityId: n._id, changes: { user, title }, req }); } catch { /* ignore */ }
+  try { emitNotificationEvent(user, n); } catch { /* SSE emit failure must not break the request */ }
   return n;
 };
