@@ -396,22 +396,29 @@ const fillProductImages = async (product, target, placeholders, replaceBroken) =
     if (!query) throw new Error("Product has no searchable name.");
 
     const results = rankResults(await searchImageResults(query), query);
+    let lastRejection = "";
     for (const result of results) {
-      if (
-        typeof result.imageUrl !== "string" ||
-        !result.imageUrl ||
-        !isAllowedSource(result.link)
-      ) continue;
+      const imageUrl = result.imageUrl;
+      const sourceLink = result.link || "";
+      if (typeof imageUrl !== "string" || !imageUrl) {
+        lastRejection = "no imageUrl in result";
+        continue;
+      }
+      if (!isAllowedSource(imageUrl)) {
+        lastRejection = `domain not allowlisted: ${new URL(imageUrl).hostname}`;
+        continue;
+      }
       try {
-        image = await downloadImage(result.imageUrl);
-        const sourceDomain = new URL(result.link || result.imageUrl || "").hostname;
+        image = await downloadImage(imageUrl);
+        const sourceDomain = new URL(imageUrl).hostname;
         console.log(`    ↳ source domain: ${sourceDomain}`);
         break;
-      } catch {
+      } catch (error) {
+        lastRejection = `download failed: ${error.message}`;
         continue;
       }
     }
-    if (!image) throw new Error("No search result passed the HTTP and image-content checks.");
+    if (!image) throw new Error(`No search result passed checks. Last rejection: ${lastRejection}`);
   }
 
   let storedUrl;
@@ -449,6 +456,10 @@ const run = async () => {
   serverBaseUrl = new URL(
     configuredServerUrl || `http://localhost:${process.env.PORT || 4000}`,
   ).origin;
+
+  if (target === "production" && serverBaseUrl.origin.includes("localhost")) {
+    throw new Error("SERVER_URL is set to localhost in production. Set SERVER_URL to your Render backend URL before running.");
+  }
   if (!dryRun && !placeholders && !process.env.SERPER_API_KEY) {
     throw new Error("SERPER_API_KEY is missing from .env.");
   }
@@ -499,7 +510,7 @@ const run = async () => {
   console.log(`Failed: ${report.failed.length}`);
   for (const item of report.filled) console.log(`FILLED: ${item.name} (source: ${item.sourceDomain || "placeholder"})`);
   for (const item of report.skipped) console.log(`SKIPPED: ${item.name} (${item.reason})`);
-  for (const item of report.failed) console.log(`FAILED: ${item.name} (${item.reason})`);
+  for (const item of report.failed) console.log(`FAILED: ${item.name} — ${item.reason}`);
   if (report.failed.length) process.exitCode = 1;
 };
 
