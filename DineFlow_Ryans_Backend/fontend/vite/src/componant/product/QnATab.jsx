@@ -59,7 +59,7 @@ export default function QnATab({
           </p>
           <button
             type="submit"
-            disabled={questionLoading}
+            disabled={questionsLoading}
             className="w-full bg-emerald-500 text-white py-2 rounded font-semibold hover:bg-emerald-600 disabled:opacity-70"
           >
             {questionLoading ? "Submitting..." : "Submit Question"}

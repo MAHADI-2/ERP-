@@ -8,6 +8,7 @@ import ProductCard from "../componant/product/ProductCard";
 import ProductGallery from "../componant/product/ProductGallery";
 import SpecsTab from "../componant/product/SpecsTab";
 import DetailsTab from "../componant/product/DetailsTab";
+import ErrorBoundary from "../componant/ErrorBoundary";
 import QnATab from "../componant/product/QnATab";
 import ReviewsTab from "../componant/product/ReviewsTab";
 import SimilarProducts from "../componant/product/SimilarProducts";
@@ -479,31 +480,35 @@ export default function ProductPage() {
               <DetailsTab name={p.name} shortDescription={p.shortDescription} description={p.description} />
             )}
             {activeTab === "qa" && (
-              <QnATab
-                productId={p._id}
-                questions={questions}
-                questionsLoading={questionsLoading}
-                questionsError={questionsError}
-                questionSubmitMsg={questionSubmitMsg}
-                questionForm={questionForm}
-                onChangeQuestionForm={onChangeQuestionForm}
-                onSubmitQuestion={onSubmitQuestion}
-                token={token}
-              />
+              <ErrorBoundary fallback={<p className="text-center py-6 text-red-600">Q&A section failed to load. Please refresh.</p>}>
+                <QnATab
+                  productId={p._id}
+                  questions={questions}
+                  questionsLoading={questionsLoading}
+                  questionsError={questionsError}
+                  questionSubmitMsg={questionSubmitMsg}
+                  questionForm={questionForm}
+                  onChangeQuestionForm={onChangeQuestionForm}
+                  onSubmitQuestion={onSubmitQuestion}
+                  token={token}
+                />
+              </ErrorBoundary>
             )}
             {activeTab === "review" && (
-              <ReviewsTab
-                product={p}
-                reviews={reviews}
-                reviewsLoading={reviewsLoading}
-                reviewsError={reviewsError}
-                reviewSubmitMsg={reviewSubmitMsg}
-                reviewForm={reviewForm}
-                onChangeReviewForm={onChangeReviewForm}
-                onSetRating={onSetRating}
-                onSubmitReview={onSubmitReview}
-                token={token}
-              />
+              <ErrorBoundary fallback={<p className="text-center py-6 text-red-600">Review section failed to load. Please refresh.</p>}>
+                <ReviewsTab
+                  product={p}
+                  reviews={reviews}
+                  reviewsLoading={reviewsLoading}
+                  reviewsError={reviewsError}
+                  reviewSubmitMsg={reviewSubmitMsg}
+                  reviewForm={reviewForm}
+                  onChangeReviewForm={onChangeReviewForm}
+                  onSetRating={onSetRating}
+                  onSubmitReview={onSubmitReview}
+                  token={token}
+                />
+              </ErrorBoundary>
             )}
           </main>
 

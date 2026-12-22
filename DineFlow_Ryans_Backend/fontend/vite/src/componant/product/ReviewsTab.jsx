@@ -105,7 +105,7 @@ export default function ReviewsTab({
             />
             <button
               type="submit"
-              disabled={reviewForm.rating < 1 || reviewLoading}
+              disabled={reviewForm.rating < 1 || reviewsLoading}
               className="w-full bg-emerald-500 text-white py-2 rounded font-semibold hover:bg-emerald-600 disabled:opacity-70"
             >
               Submit Review
