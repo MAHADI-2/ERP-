@@ -209,14 +209,15 @@ const imageExtension = (contentType) => ({
 })[contentType];
 
 const isAllowedSource = (value) => {
-  const allowedDomains = String(process.env.IMAGE_ALLOWED_DOMAINS || "")
+  const allowedDomainsEnv = process.env.IMAGE_ALLOWED_DOMAINS ?? "";
+  const allowedDomains = String(allowedDomainsEnv)
     .split(",")
     .map((domain) => domain.trim().toLowerCase())
     .filter(Boolean);
   if (!value || !allowedDomains.length) return false;
   try {
     const hostname = new URL(value).hostname.toLowerCase();
-    return allowedDomains.some((domain) => hostname === domain || hostname.endsWith(`.${domain}`));
+    return allowedDomains.some((domain) => hostname === domain || hostname.endsWith(`.${domain ?? ""}`));
   } catch {
     return false;
   }
@@ -253,19 +254,21 @@ const downloadImage = async (imageUrl) => {
 };
 
 const storageConfiguration = () => {
-  const cloudinaryUrl = process.env.CLOUDINARY_URL;
+  const cloudinaryUrl = process.env.CLOUDINARY_URL ?? "";
   const values = [
-    process.env.CLOUDINARY_CLOUD_NAME,
-    process.env.CLOUDINARY_API_KEY,
-    process.env.CLOUDINARY_API_SECRET,
+    process.env.CLOUDINARY_CLOUD_NAME ?? "",
+    process.env.CLOUDINARY_API_KEY ?? "",
+    process.env.CLOUDINARY_API_SECRET ?? "",
   ];
-  if (cloudinaryUrl) {
+  if (cloudinaryUrl.trim()) {
     return "cloudinary-url";
   }
-  if (values.some(Boolean) && !values.every(Boolean)) {
+  const hasSome = values.some(Boolean);
+  const hasAll = values.every(Boolean);
+  if (hasSome && !hasAll) {
     throw new Error("Cloudinary configuration is incomplete; set all three Cloudinary variables or use local uploads.");
   }
-  return values.every(Boolean) ? "cloudinary" : "local";
+  return hasAll ? "cloudinary" : "local";
 };
 
 const storeImage = async (productId, image, target, forceLocal = false) => {
@@ -361,7 +364,7 @@ const isPlaceholderUrl = (value) => {
   if (typeof value !== "string" || !value.trim()) return false;
   try {
     const url = new URL(value);
-    return url.pathname.includes("/product-placeholders/") || url.hostname.includes("localhost");
+    return String(url.pathname ?? "").includes("/product-placeholders/") || String(url.hostname ?? "").includes("localhost");
   } catch {
     return false;
   }
@@ -440,12 +443,12 @@ const fillProductImages = async (product, target, placeholders, replaceBroken) =
 };
 
 const run = async () => {
-  const args = process.argv.slice(2);
+  const args = Array.isArray(process.argv) ? process.argv.slice(2) : [];
   const { target, url } = databaseUrlFor(args);
-  const dryRun = !args.includes("--run") && !args.includes("--apply") || args.includes("--dry-run");
-  const placeholders = args.includes("--placeholders");
-  const replaceBroken = args.includes("--replace-broken");
-  const limitArg = args.find((arg) => arg.startsWith("--limit="));
+  const dryRun = Array.isArray(args) && (!args.includes("--run") && !args.includes("--apply") || args.includes("--dry-run"));
+  const placeholders = Array.isArray(args) && args.includes("--placeholders");
+  const replaceBroken = Array.isArray(args) && args.includes("--replace-broken");
+  const limitArg = Array.isArray(args) ? args.find((arg) => arg.startsWith("--limit=")) : null;
   const limit = limitArg ? parseInt(limitArg.slice("--limit=".length), 10) : null;
   if (limit !== null && (isNaN(limit) || limit < 1)) {
     throw new Error("--limit must be a positive integer (e.g. --limit=5).");
@@ -456,8 +459,8 @@ const run = async () => {
   serverBaseUrl = new URL(
     configuredServerUrl || `http://localhost:${process.env.PORT || 4000}`,
   ).origin;
-
-  if (target === "production" && serverBaseUrl.origin.includes("localhost")) {
+  const serverBaseUrlStr = typeof serverBaseUrl === "string" ? serverBaseUrl : "";
+  if (target === "production" && !dryRun && typeof serverBaseUrlStr.includes === "function" && serverBaseUrlStr.includes("localhost")) {
     throw new Error("SERVER_URL is set to localhost in production. Set SERVER_URL to your Render backend URL before running.");
   }
   if (!dryRun && !placeholders && !process.env.SERPER_API_KEY) {
