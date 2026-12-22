@@ -19,6 +19,8 @@ import {
   User,
   UserCircle,
   Bell,
+  LayoutDashboard,
+  LogOut,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import MegaMenu from "./MegaMenu";
@@ -282,11 +284,6 @@ const Navbar = () => {
     : activeCat ? menuNodes.find((node) => node.slug === activeCat.slug) || findNode(activeCat.name) : null;
   const hasDropdown = activeNode ? !!(activeNode.children?.length || activeNode.brands?.length) : false;
 
-  // Keep staff accounts inside the staff workspace.
-  if (userInfo?.role === "admin") {
-    return <Navigate to="/staff/dashboard" replace />;
-  }
-
   return (
     <header className="w-full shadow-md sticky top-0 z-50">
       {/* ১. Top Header Bar */}
@@ -392,6 +389,14 @@ const Navbar = () => {
               <Repeat className="w-6 h-6 text-white" />
               <span className="absolute top-0 right-0 bg-red-600 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center font-bold">0</span>
             </Link>
+            {userInfo && userInfo.role !== "customer" && userInfo.role !== "user" && (
+              <Link
+                to="/staff/dashboard"
+                className="relative p-1.5 hover:bg-white/10 rounded-full transition-colors flex items-center gap-1 text-xs sm:text-sm" title="Staff Dashboard">
+                <LayoutDashboard className="w-5 h-5" />
+                <span className="hidden sm:inline">My Dashboard</span>
+              </Link>
+            )}
             {userInfo ? (
               <div className="relative group">
                 <button
@@ -497,6 +502,18 @@ const Navbar = () => {
             <Link to="/new-arrival" onClick={() => setIsOpen(false)} className="py-1 hover:text-emerald-400">New Arrival</Link>
             <Link to="/stores" onClick={() => setIsOpen(false)} className="py-1 hover:text-emerald-400">Store</Link>
             <Link to="/compare" onClick={() => setIsOpen(false)} className="py-1 hover:text-emerald-400">Compare</Link>
+            {userInfo && userInfo.role !== "customer" && userInfo.role !== "user" && (
+              <div className="flex items-center gap-2 pt-2 border-t border-slate-800">
+                <Link
+                  to="/staff/dashboard"
+                  onClick={() => setIsOpen(false)}
+                  className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-emerald-50/50 text-sm text-emerald-600 hover:text-emerald-700 flex-1"
+                >
+                  <LayoutDashboard className="w-4 h-4" />
+                  <span className="font-medium">My Dashboard</span>
+                </Link>
+              </div>
+            )}
             <div className="flex items-center gap-2 pt-2 border-t border-slate-800">
               <button
                 onClick={() => { setIsOpen(false); navigate("/wishlist"); }}
@@ -514,6 +531,20 @@ const Navbar = () => {
                 {unreadCount > 0 && <span className="ml-1 h-2 w-2 rounded-full bg-emerald-500 text-[10px]" /> }
               </button>
             </div>
+            {userInfo && (
+              <div className="flex items-center gap-2 pt-2 border-t border-slate-800">
+                <button
+                  onClick={() => {
+                    setIsOpen(false);
+                    logoutFromNavbar({ logout, closeMenu: () => setIsOpen(false), navigate });
+                  }}
+                  className="flex items-center gap-2 w-full px-3 py-2 rounded-lg text-sm font-medium text-red-600 hover:bg-red-50/10 hover:text-red-500 transition-colors"
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span className="font-medium">Logout</span>
+                </button>
+              </div>
+            )}
           </div>
           <nav aria-label="Product categories" className="border-t border-slate-800 pt-3">
             <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Categories</p>

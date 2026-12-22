@@ -71,7 +71,7 @@ const StaffLayout = () => {
     authLogout();
     setSidebarOpen(false);
     setAccountOpen(false);
-    navigate("/login?tab=staff");
+    navigate("/", { replace: true });
   };
 
   const loadNotifications = useCallback(async () => {
@@ -235,6 +235,16 @@ const StaffLayout = () => {
           <button onClick={() => setSidebarOpen(false)} className="lg:hidden p-2 text-slate-500 hover:text-slate-900" aria-label="Close sidebar">
             <X className="w-5 h-5" />
           </button>
+        </div>
+        <div className="px-3 mb-2">
+          <Link
+            to="/"
+            onClick={() => setSidebarOpen(false)}
+            className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 transition-colors"
+          >
+            <Home className="w-4 h-4" />
+            <span>Back to Home</span>
+          </Link>
         </div>
         <div
           className="min-h-0 flex-1 overflow-y-scroll overscroll-contain p-3 pr-2 space-y-1"
@@ -406,6 +416,7 @@ const StaffLayout = () => {
           </div>
           <Link to="/staff/profile" onClick={() => setAccountOpen(false)} className="flex items-center gap-2 px-4 py-2.5 text-sm text-slate-700 hover:bg-emerald-50 hover:text-emerald-700"><UserCircle className="w-4 h-4" /> Profile</Link>
           <Link to="/staff/settings" onClick={() => setAccountOpen(false)} className="flex items-center gap-2 px-4 py-2.5 text-sm text-slate-700 hover:bg-emerald-50 hover:text-emerald-700"><Settings className="w-4 h-4" /> Settings</Link>
+          <Link to="/" onClick={() => setAccountOpen(false)} className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 transition-colors"><Home className="w-4 h-4" /> Back to Home</Link>
           <div className="h-px bg-slate-100 my-1"></div>
           <button onClick={doLogout} className="flex w-full items-center gap-2 px-4 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50"><LogOut className="w-4 h-4" /> Logout</button>
         </div>
