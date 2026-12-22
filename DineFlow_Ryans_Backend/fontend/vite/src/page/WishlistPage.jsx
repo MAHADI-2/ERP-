@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import API from "../services/api";
 import { useAuth } from "../context/AuthContext";
+import { useLiveStore } from "../context/LiveStoreContext";
 import { Heart, Trash2, RefreshCw, ShoppingBag } from "lucide-react";
 import Toast from "../componant/product/Toast";
 
@@ -18,6 +19,7 @@ const money = (n) => (n || 0).toLocaleString("en-US");
 export default function WishlistPage() {
   const { userInfo } = useAuth();
   const navigate = useNavigate();
+  const { wishlistCount, setWishlist } = useLiveStore();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -53,7 +55,9 @@ export default function WishlistPage() {
   const toggleRemove = async (productId) => {
     setToggling((prev) => new Set([...prev, productId]));
     try {
-      await API.post(`/wishlist/toggle/${productId}`, {});
+      await setWishlist(Math.max(0, wishlistCount - 1), async () => {
+        await API.post(`/wishlist/toggle/${productId}`, {});
+      });
       setItems((prev) => prev.filter((p) => String(p._id) !== productId));
       showToast("Removed from wishlist");
     } catch (err) {

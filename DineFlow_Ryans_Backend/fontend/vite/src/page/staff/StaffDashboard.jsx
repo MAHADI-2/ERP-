@@ -1582,5 +1582,19 @@ export default function StaffDashboard() {
 
   useEffect(() => { loadDashboard(); }, [loadDashboard]);
 
+  // Silent background refresh when a relevant SSE event arrives (no flicker, keeps scroll/input)
+  useEffect(() => {
+    const onNotifUpdate = (ev) => {
+      try {
+        const detail = ev.detail || {};
+        const { type, relatedModel } = detail;
+        if (!type) return;
+        loadDashboard();
+      } catch { /* ignore */ }
+    };
+    window.addEventListener("notif:update", onNotifUpdate);
+    return () => window.removeEventListener("notif:update", onNotifUpdate);
+  }, [loadDashboard]);
+
   return <StaffDashboardContent employee={employee} data={data} loading={loading} error={error} onRefresh={loadDashboard} />;
 }

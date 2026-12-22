@@ -5,6 +5,7 @@ import Footer from "./componant/Footer";
 import ErrorBoundary from "./componant/ErrorBoundary";
 import CustomerAssistantWidget from "./componant/CustomerAssistantWidget";
 import { WorkspaceProvider } from "./context/WorkspaceContext";
+import { LiveStoreProvider } from "./context/LiveStoreContext";
 import { useAuth } from "./context/AuthContext";
 import { adminPathToStaffPath } from "./utils/adminRouteRedirect.js";
 
@@ -198,8 +199,9 @@ const ResourceDetailPage = () => {
 
 const App = () => {
   return (
-    <Suspense fallback={<div className="flex min-h-screen items-center justify-center text-sm text-slate-500">Loading…</div>}>
-      <Routes>
+    <LiveStoreProvider>
+      <Suspense fallback={<div className="flex min-h-screen items-center justify-center text-sm text-slate-500">Loading…</div>}>
+        <Routes>
       {/* Storefront */}
       <Route element={<StorefrontLayout />}>
         <Route index element={<HomePage />} />
@@ -321,7 +323,8 @@ const App = () => {
 
       <Route path="*" element={<NotFound />} />
       </Routes>
-    </Suspense>
+      </Suspense>
+    </LiveStoreProvider>
   );
 };
 

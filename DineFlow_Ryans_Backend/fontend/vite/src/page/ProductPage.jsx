@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import API from "../services/api";
 import { useAuth } from "../context/AuthContext";
+import { useLiveStore } from "../context/LiveStoreContext";
 import Toast from "../componant/product/Toast";
 import ProductCard from "../componant/product/ProductCard";
 import ProductGallery from "../componant/product/ProductGallery";
@@ -46,6 +47,7 @@ export default function ProductPage() {
   const [questionSubmitMsg, setQuestionSubmitMsg] = useState(null);
 
   const token = userInfo?.token;
+  const { cartCount, wishlistCount, setCart, setWishlist, setCompare } = useLiveStore();
 
   const showToast = (msg, type = "success") => {
     setToast({ msg, type });
@@ -132,8 +134,11 @@ export default function ProductPage() {
       return;
     }
     
+    const nextCount = cartCount + qty;
     try {
-      await API.post("/cart", { product: product._id, productVariant: selectedVariantId, qty });
+      await setCart(nextCount, async () => {
+        await API.post("/cart", { product: product._id, productVariant: selectedVariantId, qty });
+      });
       showToast("Added to cart");
     } catch (err) {
       showToast(err.response?.data?.message || err.message || "Failed to add to cart", "error");
@@ -143,10 +148,15 @@ export default function ProductPage() {
   const handleToggleWishlist = async () => {
     if (!token) { navigate(`/login?returnTo=/product/${slug}`); return; }
     try {
-      const res = await API.post(`/wishlist/toggle/${product._id}`, {});
-      const added = res.data.data && res.data.data.added !== undefined ? res.data.data.added : !wishlistAdded;
-      setWishlistAdded(added);
-      showToast(added ? "Added to wishlist" : "Removed from wishlist");
+      const nextAdded = !wishlistAdded;
+      const nextCount = wishlistCount + (nextAdded ? 1 : -1);
+      await setWishlist(nextCount, async () => {
+        const res = await API.post(`/wishlist/toggle/${product._id}`, {});
+        const added = res.data.data && res.data.data.added !== undefined ? res.data.data.added : nextAdded;
+        setWishlistAdded(added);
+      });
+      setWishlistAdded(nextAdded);
+      showToast(nextAdded ? "Added to wishlist" : "Removed from wishlist");
     } catch (err) {
       showToast(err.response?.data?.message || err.message || "Failed to update wishlist", "error");
     }
@@ -156,7 +166,7 @@ export default function ProductPage() {
     const list = getCompareList();
     if (list.includes(product._id)) {
       const next = list.filter((id) => id !== product._id);
-      saveCompareList(next);
+      setCompare(next);
       showToast("Removed from compare");
       return;
     }
@@ -164,7 +174,7 @@ export default function ProductPage() {
       showToast(`Compare list is full (max ${MAX_COMPARE} items)`, "error");
       return;
     }
-    saveCompareList([...list, product._id]);
+    setCompare([...list, product._id]);
     showToast("Added to compare");
   };
 

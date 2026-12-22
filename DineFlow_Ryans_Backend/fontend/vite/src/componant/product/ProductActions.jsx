@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Eye, GitCompare, Heart, ShoppingBag } from "lucide-react";
 import API from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
+import { useLiveStore } from "../../context/LiveStoreContext";
 import Toast from "./Toast";
 import ProductQuickView from "./ProductQuickView";
 
@@ -30,6 +31,7 @@ function ActionButton({ label, onClick, pressed, children }) {
 
 export default function ProductActions({ productId }) {
   const { userInfo } = useAuth();
+  const { cartCount, setCart, wishlistCount, setWishlist, setCompare } = useLiveStore();
   const [isCompared, setIsCompared] = useState(() => {
     try {
       const list = JSON.parse(localStorage.getItem("compareList") || "[]");
@@ -81,6 +83,7 @@ export default function ProductActions({ productId }) {
     try {
       localStorage.setItem("compareList", JSON.stringify(next));
       setIsCompared(next.includes(productId));
+      setCompare(next);
       setNotice({ message: next.includes(productId) ? "Added to compare" : "Removed from compare" });
     } catch (error) {
       console.error("Failed to update compare list:", error);
@@ -96,9 +99,14 @@ export default function ProductActions({ productId }) {
     }
 
     try {
-      const response = await API.post(`/wishlist/toggle/${productId}`, {});
-      const added = response.data?.data?.added ?? !isWishlisted;
-      setIsWishlisted(added);
+      const nextAdded = !isWishlisted;
+      const nextCount = wishlistCount + (nextAdded ? 1 : -1);
+      await setWishlist(nextCount, async () => {
+        const response = await API.post(`/wishlist/toggle/${productId}`, {});
+        const added = response.data?.data?.added ?? nextAdded;
+        setIsWishlisted(added);
+      });
+      setIsWishlisted(nextAdded);
       setNotice({ message: added ? "Added to wishlist" : "Removed from wishlist" });
     } catch (error) {
       console.error("Failed to update wishlist:", error);
@@ -117,7 +125,10 @@ export default function ProductActions({ productId }) {
     }
 
     try {
-      await API.post("/cart", { product: productId, qty: 1 });
+      const nextCount = cartCount + 1;
+      await setCart(nextCount, async () => {
+        await API.post("/cart", { product: productId, qty: 1 });
+      });
       setNotice({ message: "Added to cart" });
     } catch (error) {
       console.error("Failed to add product to cart:", error);

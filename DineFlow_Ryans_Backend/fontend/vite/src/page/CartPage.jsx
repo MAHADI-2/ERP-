@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import API from "../services/api";
 import { useAuth } from "../context/AuthContext";
+import { useLiveStore } from "../context/LiveStoreContext";
 import { ShoppingBag, Trash2, Minus, Plus, RefreshCw, AlertTriangle } from "lucide-react";
 import Toast from "../componant/product/Toast";
 
@@ -27,6 +28,7 @@ const getCartId = () => {
 export default function CartPage() {
   const { userInfo } = useAuth();
   const navigate = useNavigate();
+  const { cartCount, setCart } = useLiveStore();
   const [items, setItems] = useState([]);
   const [subtotal, setSubtotal] = useState(0);
   const [itemCount, setItemCount] = useState(0);
@@ -74,7 +76,9 @@ export default function CartPage() {
     const next = Math.max(1, item.qty + delta);
     setUpdating((prev) => ({ ...prev, [productId]: true }));
     try {
-      await API.put(`/cart/${productId}`, { qty: next, productVariant, cartId });
+      await setCart(itemCount, async () => {
+        await API.put(`/cart/${productId}`, { qty: next, productVariant, cartId });
+      });
       await fetchCart();
       showToast("Cart updated");
     } catch (err) {
@@ -87,7 +91,9 @@ export default function CartPage() {
   const removeItem = async (productId, productVariant) => {
     setUpdating((prev) => ({ ...prev, [productId]: true }));
     try {
-      await API.delete(`/cart/${productId}`, { data: { productVariant, cartId } });
+      await setCart(Math.max(0, itemCount - 1), async () => {
+        await API.delete(`/cart/${productId}`, { data: { productVariant, cartId } });
+      });
       await fetchCart();
       showToast("Removed from cart");
     } catch (err) {

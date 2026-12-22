@@ -103,6 +103,29 @@ export const emitEvent = (userId, event) => {
 };
 
 /* ────────────────────────────────────────────────────────────
+   Typed emit helpers (payload carries only type, id, title, link)
+   ──────────────────────────────────────────────────────────── */
+const emitToUser = (userId, { type, id, title, link, ...rest }) => {
+  emitEvent(userId, {
+    type,
+    payload: { id, title, link: link || "", ...rest },
+  });
+};
+
+export const emitCartEvent = (userId, event) => emitToUser(userId, { type: "cart", ...event });
+export const emitWishlistEvent = (userId, event) => emitToUser(userId, { type: "wishlist", ...event });
+export const emitCompareEvent = (userId, event) => emitToUser(userId, { type: "compare", ...event });
+export const emitOrderEvent = (userId, event) => emitToUser(userId, { type: "order", ...event });
+export const emitPaymentEvent = (userId, event) => emitToUser(userId, { type: "payment", ...event });
+export const emitSupportEvent = (userId, event) => emitToUser(userId, { type: "support", ...event });
+export const emitTaskEvent = (userId, event) => emitToUser(userId, { type: "task", ...event });
+export const emitStockEvent = (userId, event) => emitToUser(userId, { type: "stock", ...event });
+export const emitDeliveryEvent = (userId, event) => emitToUser(userId, { type: "delivery", ...event });
+export const emitCODEvent = (userId, event) => emitToUser(userId, { type: "cod", ...event });
+export const emitAttendanceEvent = (userId, event) => emitToUser(userId, { type: "attendance", ...event });
+export const emitApprovalEvent = (userId, event) => emitToUser(userId, { type: "approval", ...event });
+
+/* ────────────────────────────────────────────────────────────
    Get connected user count (for debugging / health)
    ──────────────────────────────────────────────────────────── */
 export const getConnectedUserCount = () => clients.size;

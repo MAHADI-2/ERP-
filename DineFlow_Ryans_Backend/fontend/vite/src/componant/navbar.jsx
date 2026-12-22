@@ -23,6 +23,7 @@ import {
   LogOut,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { useLiveStore } from "../context/LiveStoreContext";
 import MegaMenu from "./MegaMenu";
 import AccountMenu from "./AccountMenu";
 import { logoutFromNavbar } from "../utils/logout";
@@ -69,8 +70,6 @@ const Navbar = () => {
   const [menuNodes, setMenuNodes] = useState([]);
   const [activeIndex, setActiveIndex] = useState(null);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
-  const [cartCount, setCartCount] = useState(0);
-  const [wishlistCount, setWishlistCount] = useState(0);
   const [unreadCount, setUnreadCount] = useState(0);
   const [notifPulse, setNotifPulse] = useState(false);
   const [builderMenuOpen, setBuilderMenuOpen] = useState(false);
@@ -78,6 +77,7 @@ const Navbar = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { userInfo, logout } = useAuth();
+  const { cartCount, wishlistCount, compareCount, setCompare } = useLiveStore();
   const pcPartCategories = categories.filter(isPcPartCategory);
   const sseRef = useRef(null);
   const pollRef = useRef(null);
@@ -107,18 +107,11 @@ const Navbar = () => {
   };
 
   useEffect(() => {
-    if (!userInfo) {
-      setCartCount(0);
-      setWishlistCount(0);
-      return;
-    }
+    if (!userInfo) return;
     const refreshCartCount = () => API.get("/cart")
-      .then((r) => setCartCount(r.data.data?.itemCount || 0))
-      .catch(() => setCartCount(0));
+      .then((r) => { /* counts come from LiveStoreContext via SSE/broadcast */ })
+      .catch(() => {});
     refreshCartCount();
-    API.get("/wishlist")
-      .then((r) => setWishlistCount(Array.isArray(r.data.data) ? r.data.data.length : 0))
-      .catch(() => setWishlistCount(0));
     window.addEventListener("cart:updated", refreshCartCount);
     return () => window.removeEventListener("cart:updated", refreshCartCount);
   }, [userInfo]);
@@ -387,7 +380,7 @@ const Navbar = () => {
             </button>
             <Link to="/compare" className="relative p-1.5 hover:bg-white/10 rounded-full transition-colors hidden sm:block" title="Compare">
               <Repeat className="w-6 h-6 text-white" />
-              <span className="absolute top-0 right-0 bg-red-600 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center font-bold">0</span>
+              <span className={`absolute top-0 right-0 bg-red-600 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center font-bold ${compareCount > 0 ? "" : "opacity-0"}`}>{compareCount}</span>
             </Link>
             {userInfo && userInfo.role !== "customer" && userInfo.role !== "user" && (
               <Link
