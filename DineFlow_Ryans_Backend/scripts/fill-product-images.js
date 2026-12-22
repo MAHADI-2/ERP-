@@ -341,13 +341,18 @@ const createPlaceholderImage = (product) => {
   return { buffer: Buffer.from(svg), contentType: "image/svg+xml", extension: ".svg" };
 };
 
-const fillProductImages = async (product, target, placeholders) => {
+const fillProductImages = async (product, target, placeholders, replaceBroken) => {
   const currentImages = Array.isArray(product.images)
     ? product.images.filter((image) => typeof image === "string" && image.trim())
     : [];
   const checkedImages = [];
   for (const image of currentImages) {
-    checkedImages.push({ image, healthy: await isExistingImageHealthy(image, { localOnly: placeholders }) });
+    const isLocalhost = typeof image === "string" && image.includes("localhost:");
+    if (replaceBroken && isLocalhost) {
+      checkedImages.push({ image, healthy: false });
+    } else {
+      checkedImages.push({ image, healthy: await isExistingImageHealthy(image, { localOnly: placeholders }) });
+    }
   }
   const healthyImages = [...new Set(checkedImages.filter((item) => item.healthy).map((item) => item.image))];
   if (healthyImages.length === currentImages.length && currentImages.length > 0) {
@@ -403,6 +408,7 @@ const run = async () => {
   const { target, url } = databaseUrlFor(args);
   const dryRun = !args.includes("--run") && !args.includes("--apply") || args.includes("--dry-run");
   const placeholders = args.includes("--placeholders");
+  const replaceBroken = args.includes("--replace-broken");
   // Dry-run always uses MONGO_URL (no writes, safe to point at production database)
   const mongoUrl = dryRun ? process.env.MONGO_URL : url;
   const configuredServerUrl = target === "production" ? process.env.SERVER_URL : process.env.SERVER_URL_TEST;
@@ -422,8 +428,17 @@ const run = async () => {
     .populate("brand", "name")
     .lean();
   if (dryRun) {
-    const missing = products.filter((product) => !Array.isArray(product.images) || product.images.length === 0).length;
-    console.log(`Dry run (${target} database): ${products.length} products scanned; ${missing} have no image URL.`);
+    let missingOrBroken = 0;
+    for (const product of products) {
+      const imgs = Array.isArray(product.images) ? product.images : [];
+      const hasValid = imgs.some((i) => typeof i === "string" && i.trim() && i.startsWith("http") && !i.includes("localhost:"));
+      if (!replaceBroken) {
+        if (!hasValid) missingOrBroken++;
+      } else {
+        if (!hasValid) missingOrBroken++;
+      }
+    }
+    console.log(`Dry run (${target} database): ${products.length} products scanned; ${missingOrBroken} need placeholder (replaceBroken=${replaceBroken}).`);
     console.log("No search API calls, downloads, uploads, or database writes were made.");
     return;
   }
@@ -431,7 +446,7 @@ const run = async () => {
   const report = { filled: [], skipped: [], failed: [] };
   for (const product of products) {
     try {
-      const result = await fillProductImages(product, target, placeholders);
+      const result = await fillProductImages(product, target, placeholders, replaceBroken);
       const item = { name: productName(product), reason: result.reason };
       if (result.skipped) report.skipped.push(item);
       else report.filled.push({ name: item.name, url: result.imageUrl });

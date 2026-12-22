@@ -248,6 +248,7 @@ const makeSlug = (value) =>
 const run = async () => {
   const args = process.argv.slice(2);
   const dryRun = args.includes("--dry-run");
+  const replaceBroken = args.includes("--replace-broken");
 
   await mongoose.connect(process.env.MONGO_URL);
   console.log("Connected to database:", mongoose.connection.name);
@@ -257,13 +258,21 @@ const run = async () => {
     .populate("brand", "name")
     .lean();
 
+  const hasValidImage = (imgs) => {
+    if (!Array.isArray(imgs) || imgs.length === 0) return false;
+    return imgs.some((i) => typeof i === "string" && i.trim() && i.startsWith("http") && !i.includes("localhost:"));
+  };
+
   const missingOrBroken = products.filter((p) => {
-    const imgs = Array.isArray(p.images) ? p.images : [];
-    return !imgs.some((i) => typeof i === "string" && i.trim() && i.startsWith("http"));
+    if (!replaceBroken) {
+      return !hasValidImage(p.images);
+    }
+    return !hasValidImage(p.images);
   });
 
   console.log(`Total products: ${products.length}`);
   console.log(`Products needing placeholder: ${missingOrBroken.length}`);
+  console.log(`Replace broken mode: ${replaceBroken}`);
 
   if (dryRun) {
     console.log("Dry run: no files written, no database changes.");
