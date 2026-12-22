@@ -11,7 +11,7 @@ import {
     ShoppingBag,
     Sparkles,
 } from "lucide-react";
-import API from "../../services/api";
+import { fetchCategoryMenu } from "../../services/api";
 import {
     categoryRootFamilies,
     categorySpecificFamilies,
@@ -84,10 +84,10 @@ const BuyingGuide = ({ category, categoryName: providedCategoryName }) => {
 
     useEffect(() => {
         let isCurrentRequest = true;
-        API.get("/categories/menu")
+        fetchCategoryMenu()
             .then((response) => {
                 if (!isCurrentRequest) return;
-                const data = response.data?.data;
+                const data = Array.isArray(response) ? response : response?.data;
                 setMenu(Array.isArray(data) ? data : []);
             })
             .catch(() => {});

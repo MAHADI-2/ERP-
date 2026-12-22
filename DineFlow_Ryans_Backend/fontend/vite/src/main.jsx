@@ -19,5 +19,9 @@ ReactDOM.createRoot(document.getElementById('root')).render(
 )
 
 window.addEventListener("auth:logout", () => {
+  const { pathname } = window.location;
+  // Never redirect when already on an auth page: that would reload the page
+  // and re-trigger the same 401, creating an endless redirect loop.
+  if (pathname === "/login" || pathname === "/register") return;
   window.location.href = "/login";
 });

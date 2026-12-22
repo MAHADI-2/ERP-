@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Link, Navigate, useNavigate, useSearchParams, useLocation } from "react-router-dom";
-import API from "../services/api";
+import API, { fetchCategoryMenu, fetchCategoryRoots } from "../services/api";
 import {
   Menu,
   X,
@@ -170,8 +170,19 @@ const Navbar = () => {
 
     startSSE();
 
+    // Polling only while logged in, at most once per 30s, and never while the tab is hidden.
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") startPolling();
+      else stopPolling();
+    };
+    const onOnline = () => startPolling();
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("online", onOnline);
+
     return () => {
       stopPolling();
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("online", onOnline);
       if (eventSource) eventSource.close();
       sseRef.current = null;
     };
@@ -197,32 +208,34 @@ const Navbar = () => {
   };
 
   // Use database roots so categories added by staff appear in both nav menus.
+  // Fetched once per page load (module-level cache in api.js), never in a loop.
   useEffect(() => {
-    API.get("/categories/menu")
-      .then((res) => {
-        const data = Array.isArray(res.data?.data) ? res.data.data : [];
+    let active = true;
+    const load = async () => {
+      try {
+        const data = await fetchCategoryMenu();
+        if (!active) return;
         setMenuNodes(data);
         if (data.length) {
           setCategories(data.map(({ name, slug }) => ({ name, slug })));
-          return;
+        } else {
+          const roots = await fetchCategoryRoots();
+          if (active && roots.length) setCategories(roots);
         }
-        return API.get("/categories").then((categoryResponse) => {
-          const allCategories = Array.isArray(categoryResponse.data?.data) ? categoryResponse.data.data : [];
-          const roots = allCategories.filter((category) => !category.parent);
-          if (roots.length) setCategories(roots.map(({ name, slug }) => ({ name, slug })));
-        });
-      })
-      .catch((error) => {
+      } catch (error) {
         console.error("Could not load navigation categories:", error);
+        if (!active) return;
         setMenuNodes([]);
-        API.get("/categories")
-          .then((categoryResponse) => {
-            const allCategories = Array.isArray(categoryResponse.data?.data) ? categoryResponse.data.data : [];
-            const roots = allCategories.filter((category) => !category.parent);
-            if (roots.length) setCategories(roots.map(({ name, slug }) => ({ name, slug })));
-          })
-          .catch((fallbackError) => console.error("Could not load fallback navigation categories:", fallbackError));
-      });
+        try {
+          const roots = await fetchCategoryRoots();
+          if (active && roots.length) setCategories(roots);
+        } catch (fallbackError) {
+          console.error("Could not load fallback navigation categories:", fallbackError);
+        }
+      }
+    };
+    load();
+    return () => { active = false; };
   }, []);
 
   // Close panel on route change and Escape.

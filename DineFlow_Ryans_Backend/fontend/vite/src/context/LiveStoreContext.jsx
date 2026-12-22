@@ -1,5 +1,6 @@
 import { createContext, useContext, useCallback, useEffect, useState } from "react";
 import API from "../services/api";
+import { useAuth } from "./AuthContext";
 
 const LiveStoreContext = createContext(null);
 
@@ -10,6 +11,7 @@ const LiveStoreContext = createContext(null);
  * Cross-tab sync via BroadcastChannel + storage event.
  */
 export function LiveStoreProvider({ children }) {
+  const { userInfo } = useAuth();
   const [cartCount, setCartCount] = useState(0);
   const [wishlistCount, setWishlistCount] = useState(0);
   const [compareCount, setCompareCount] = useState(0);
@@ -46,6 +48,11 @@ export function LiveStoreProvider({ children }) {
   }, []);
 
   const init = useCallback(async () => {
+    // Never call cart/wishlist APIs when there is no valid session.
+    if (!userInfo?.token) {
+      setHydrated(true);
+      return;
+    }
     if (!navigator.cookieEnabled && typeof document === "undefined") return;
     try {
       const [cartRes, wishRes] = await Promise.allSettled([
@@ -66,7 +73,7 @@ export function LiveStoreProvider({ children }) {
         try { return JSON.parse(localStorage.getItem("compareList") || "[]"); } catch { return []; } }));
     } catch { /* ignore init errors */ }
     setHydrated(true);
-  }, [broadcast]);
+  }, [userInfo, broadcast]);
 
   useEffect(() => {
     init();

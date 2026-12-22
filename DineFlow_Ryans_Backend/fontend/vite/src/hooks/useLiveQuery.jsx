@@ -61,9 +61,12 @@ export function useLiveQuery({ token = "", handlers = {}, deps = [] }) {
 
     startSSE();
 
-    // Refetch on visibility change / network return
-    const onVisibility = () => { if (document.visibilityState === "visible") { startPolling(); setTimeout(stopPolling, 5000); } };
-    const onOnline = () => { startPolling(); setTimeout(stopPolling, 5000); };
+    // Polling only while connected, at most once per 30s, and never while the tab is hidden.
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") startPolling();
+      else stopPolling();
+    };
+    const onOnline = () => startPolling();
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("online", onOnline);
 
