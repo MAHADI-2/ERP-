@@ -253,11 +253,15 @@ const downloadImage = async (imageUrl) => {
 };
 
 const storageConfiguration = () => {
+  const cloudinaryUrl = process.env.CLOUDINARY_URL;
   const values = [
     process.env.CLOUDINARY_CLOUD_NAME,
     process.env.CLOUDINARY_API_KEY,
     process.env.CLOUDINARY_API_SECRET,
   ];
+  if (cloudinaryUrl) {
+    return "cloudinary-url";
+  }
   if (values.some(Boolean) && !values.every(Boolean)) {
     throw new Error("Cloudinary configuration is incomplete; set all three Cloudinary variables or use local uploads.");
   }
@@ -267,7 +271,19 @@ const storageConfiguration = () => {
 const storeImage = async (productId, image, target, forceLocal = false) => {
   const digest = createHash("sha256").update(image.buffer).digest("hex");
   const publicId = `${productId}-${digest}`;
-  if (!forceLocal && storageConfiguration() === "cloudinary") {
+  const storage = storageConfiguration();
+  if (!forceLocal && storage === "cloudinary-url") {
+    const { v2: cloudinary } = await import("cloudinary");
+    cloudinary.config(process.env.CLOUDINARY_URL);
+    const result = await new Promise((resolve, reject) => {
+      cloudinary.uploader.upload_stream(
+        { folder: "dineflow/products", public_id: publicId, overwrite: true, resource_type: "image" },
+        (error, uploaded) => error ? reject(error) : resolve(uploaded),
+      ).end(image.buffer);
+    });
+    return result.secure_url;
+  }
+  if (!forceLocal && storage === "cloudinary") {
     const { v2: cloudinary } = await import("cloudinary");
     cloudinary.config({
       cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -341,6 +357,16 @@ const createPlaceholderImage = (product) => {
   return { buffer: Buffer.from(svg), contentType: "image/svg+xml", extension: ".svg" };
 };
 
+const isPlaceholderUrl = (value) => {
+  if (typeof value !== "string" || !value.trim()) return false;
+  try {
+    const url = new URL(value);
+    return url.pathname.includes("/product-placeholders/") || url.hostname.includes("localhost");
+  } catch {
+    return false;
+  }
+};
+
 const fillProductImages = async (product, target, placeholders, replaceBroken) => {
   const currentImages = Array.isArray(product.images)
     ? product.images.filter((image) => typeof image === "string" && image.trim())
@@ -348,8 +374,9 @@ const fillProductImages = async (product, target, placeholders, replaceBroken) =
   const checkedImages = [];
   for (const image of currentImages) {
     const isLocalhost = typeof image === "string" && image.includes("localhost:");
-    if (replaceBroken && isLocalhost) {
-      checkedImages.push({ image, healthy: false });
+    const isPlaceholder = isPlaceholderUrl(image);
+    if (replaceBroken && (isLocalhost || isPlaceholder)) {
+      checkedImages.push({ image, healthy: false, reason: isPlaceholder ? "placeholder" : "localhost-url" });
     } else {
       checkedImages.push({ image, healthy: await isExistingImageHealthy(image, { localOnly: placeholders }) });
     }
@@ -377,6 +404,8 @@ const fillProductImages = async (product, target, placeholders, replaceBroken) =
       ) continue;
       try {
         image = await downloadImage(result.imageUrl);
+        const sourceDomain = new URL(result.link || result.imageUrl || "").hostname;
+        console.log(`    ↳ source domain: ${sourceDomain}`);
         break;
       } catch {
         continue;
@@ -400,7 +429,7 @@ const fillProductImages = async (product, target, placeholders, replaceBroken) =
     throw new Error("Product changed while its image was being filled; rerun the script.");
   }
 
-  return { skipped: false, imageUrl: storedUrl };
+  return { skipped: false, imageUrl: storedUrl, sourceDomain: image && image.url ? new URL(image.url).hostname : "" };
 };
 
 const run = async () => {
@@ -409,6 +438,11 @@ const run = async () => {
   const dryRun = !args.includes("--run") && !args.includes("--apply") || args.includes("--dry-run");
   const placeholders = args.includes("--placeholders");
   const replaceBroken = args.includes("--replace-broken");
+  const limitArg = args.find((arg) => arg.startsWith("--limit="));
+  const limit = limitArg ? parseInt(limitArg.slice("--limit=".length), 10) : null;
+  if (limit !== null && (isNaN(limit) || limit < 1)) {
+    throw new Error("--limit must be a positive integer (e.g. --limit=5).");
+  }
   // Dry-run always uses MONGO_URL (no writes, safe to point at production database)
   const mongoUrl = dryRun ? process.env.MONGO_URL : url;
   const configuredServerUrl = target === "production" ? process.env.SERVER_URL : process.env.SERVER_URL_TEST;
@@ -443,23 +477,26 @@ const run = async () => {
     return;
   }
 
+  // Apply limit if specified
+  const productsToProcess = limit ? products.slice(0, limit) : products;
+
   const report = { filled: [], skipped: [], failed: [] };
-  for (const product of products) {
+  for (const product of productsToProcess) {
     try {
       const result = await fillProductImages(product, target, placeholders, replaceBroken);
       const item = { name: productName(product), reason: result.reason };
       if (result.skipped) report.skipped.push(item);
-      else report.filled.push({ name: item.name, url: result.imageUrl });
+      else report.filled.push({ name: item.name, url: result.imageUrl, sourceDomain: result.sourceDomain });
     } catch (error) {
       report.failed.push({ name: productName(product), reason: error.message });
     }
   }
 
-  console.log(`Image fill report (${target} database${placeholders ? ", local placeholders" : ""})`);
+  console.log(`Image fill report (${target} database${placeholders ? ", local placeholders" : ""}${limit ? `, limit=${limit}` : ""})`);
   console.log(`Filled: ${report.filled.length}`);
   console.log(`Skipped: ${report.skipped.length}`);
   console.log(`Failed: ${report.failed.length}`);
-  for (const item of report.filled) console.log(`FILLED: ${item.name}`);
+  for (const item of report.filled) console.log(`FILLED: ${item.name} (source: ${item.sourceDomain || "placeholder"})`);
   for (const item of report.skipped) console.log(`SKIPPED: ${item.name} (${item.reason})`);
   for (const item of report.failed) console.log(`FAILED: ${item.name} (${item.reason})`);
   if (report.failed.length) process.exitCode = 1;

@@ -932,4 +932,9 @@ router.delete("/geography/units/:id", AUTH, requirePermission("geography.manage"
 router.get("/geography/tree/:countryId", AUTH, requirePermission("geography.view"), geographyController.getTree);
 router.get("/geography/address-format/:countryId", AUTH, requirePermission("geography.view"), geographyController.getAddressFormat);
 
+// Health check (no auth, no database) — for keep-alive monitors and load balancers
+router.get("/health", (_req, res) => {
+  res.status(200).json({ status: "ok", timestamp: new Date().toISOString() });
+});
+
 export default router;
