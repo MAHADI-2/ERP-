@@ -16,7 +16,7 @@ export default function NotFound() {
       </p>
       <div className="mt-6 flex justify-center gap-3">
         <Link to="/" className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
-          Go to store
+          Go Home
         </Link>
       </div>
     </div>
