@@ -627,7 +627,7 @@ const Category = () => {
                                         : "flex flex-row items-start gap-3 rounded-sm p-3"
                                 }`}
                             >
-                                <div className={`relative ${viewMode === "grid" ? "w-full" : "w-36 shrink-0 sm:w-44"}`}>
+                                <div className={`relative overflow-hidden ${viewMode === "grid" ? "w-full" : "w-36 shrink-0 sm:w-44"}`}>
                                     {imageOf(p) ? (
                                         <ProductImage
                                           src={imageOf(p)}

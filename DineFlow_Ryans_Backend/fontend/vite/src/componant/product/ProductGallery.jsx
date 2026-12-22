@@ -28,7 +28,8 @@ export default function ProductGallery({ images }) {
     <div className="relative space-y-3" onPointerLeave={() => setPointer(null)}>
       <div
         ref={imageArea}
-        className="relative aspect-[4/5] cursor-crosshair overflow-hidden bg-transparent"
+        className="relative cursor-crosshair overflow-hidden bg-transparent"
+        style={{ height: "min(400px, calc(100vh - 260px))" }}
         onPointerMove={updatePointer}
         onClick={(event) => {
           if (window.matchMedia("(pointer: coarse)").matches) {

@@ -101,7 +101,7 @@ export default function ProductImage({
         <img
           src={src}
           alt={alt}
-          className="w-full h-full"
+          className="w-full h-full transition-transform duration-300 ease-out group-hover:scale-110"
           style={imgStyle}
           loading={lazy ? "lazy" : "eager"}
           onError={handleError}

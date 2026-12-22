@@ -381,7 +381,7 @@ export default function ProductPage() {
             </div>
 
             {/* Price box */}
-            <div className="border border-slate-200 rounded-xl p-4 bg-white">
+            <div className="border border-slate-200 rounded-xl p-3 bg-white">
               <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Special Price</p>
               <p className="text-2xl lg:text-3xl font-bold text-slate-900">
                 Tk {(p.finalPrice ?? p.price)?.toLocaleString("en-US")}
@@ -398,7 +398,7 @@ export default function ProductPage() {
                 </span>
               )}
               {p.emiAvailable && lowestEMI && (
-                <p className="text-sm text-slate-600 mt-3">EMI starts from Tk {lowestEMI.toLocaleString("en-US")}/month</p>
+                <p className="text-sm text-slate-600 mt-2">EMI starts from Tk {lowestEMI.toLocaleString("en-US")}/month</p>
               )}
               <span className={`inline-flex items-center gap-1 mt-3 px-2 py-0.5 rounded text-xs font-bold ${
                 p.inStock ? "bg-emerald-50 text-emerald-700 border border-emerald-100" : "bg-red-50 text-red-700 border border-red-100"
@@ -407,25 +407,13 @@ export default function ProductPage() {
               </span>
             </div>
 
-            {/* Quick Overview */}
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 mb-2">Quick Overview</h3>
-              <ul className="list-disc list-inside text-sm text-slate-600 space-y-1">
-                {Object.entries(p.specs || {}).slice(0, 8).map(([k, v]) => (
-                  <li key={k} className="whitespace-pre-line">
-                    <span className="font-semibold text-slate-900">{k}:</span> {v}
-                  </li>
-                ))}
-              </ul>
-            </div>
-
             {/* Actions */}
             <div className="border border-slate-200 rounded-xl p-4 bg-white">
               {/* Variant selector */}
               {product.variants && product.variants.length > 0 && (
-                <div className="mb-4">
-                  <h4 className="text-sm font-semibold text-slate-900 mb-3">Choose variant</h4>
-                  <div className="grid grid-cols-2 gap-3">
+                <div className="mb-3">
+                  <h4 className="text-sm font-semibold text-slate-900 mb-2">Choose variant</h4>
+                  <div className="grid grid-cols-2 gap-2">
                     {product.variants.map((v) => {
                       const isSelected = selectedVariant?._id === v._id;
                       const stock = v.stock ?? 0;
@@ -433,7 +421,7 @@ export default function ProductPage() {
                         <label
                           key={v._id}
                           onClick={() => setSelectedVariant(v)}
-                          className={`flex items-center gap-2 rounded-lg border p-3 transition ${isSelected ? "border-emerald-400 bg-emerald-50 ring-2 ring-emerald-100" : "border-slate-200 hover:border-slate-300 hover:bg-slate-50"}`}
+                          className={`flex items-center gap-2 rounded-lg border p-2 transition ${isSelected ? "border-emerald-400 bg-emerald-50 ring-2 ring-emerald-100" : "border-slate-200 hover:border-slate-300 hover:bg-slate-50"}`}
                         >
                           <input
                             type="radio"
@@ -456,7 +444,8 @@ export default function ProductPage() {
                   </div>
                 </div>
               )}
-              <div className="flex items-center gap-3 mb-4">
+              {/* Qty + Add to Cart in one row */}
+              <div className="flex items-center gap-3">
                 <label className="text-sm font-semibold text-slate-700">Qty</label>
                 <input
                   type="number"
@@ -469,25 +458,23 @@ export default function ProductPage() {
                   }}
                   className="w-16 border border-slate-300 rounded px-2 py-2 text-sm focus:outline-none focus:border-emerald-500"
                 />
-              </div>
-              <div className="flex gap-2">
                 <button
                   onClick={handleAddToCart}
                   disabled={!token || !p.inStock}
-                  className={`flex-1 bg-emerald-500 text-white py-3 rounded-lg font-bold text-center hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors ${!p.inStock ? "bg-slate-300 text-slate-500" : ""}`}
+                  className={`flex-1 bg-emerald-500 text-white py-2.5 rounded-lg font-bold text-center hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors ${!p.inStock ? "bg-slate-300 text-slate-500" : ""}`}
                 >
                   {p.inStock ? "Add to Cart" : "Out of Stock"}
                 </button>
                 <button
                   onClick={handleCompare}
-                  className="w-12 h-12 rounded-lg border border-slate-300 bg-white flex items-center justify-center text-slate-600 hover:bg-slate-50 transition"
+                  className="w-10 h-10 rounded-lg border border-slate-300 bg-white flex items-center justify-center text-slate-600 hover:bg-slate-50 transition"
                   title="Compare"
                 >
                   vs
                 </button>
                 <button
                   onClick={handleToggleWishlist}
-                  className={`w-12 h-12 rounded-lg bg-white flex items-center justify-center text-center transition-all ${wishlistAdded ? "bg-emerald-500 text-white" : "border border-slate-300 text-slate-600 hover:bg-emerald-50 hover:text-emerald-600"}`}
+                  className={`w-10 h-10 rounded-lg bg-white flex items-center justify-center text-center transition-all ${wishlistAdded ? "bg-emerald-500 text-white" : "border border-slate-300 text-slate-600 hover:bg-emerald-50 hover:text-emerald-600"}`}
                   title={wishlistAdded ? "Remove from wishlist" : "Add to wishlist"}
                 >
                   ♥
@@ -495,11 +482,11 @@ export default function ProductPage() {
               </div>
 
               {p.warrantyMonths && p.warrantyMonths > 0 && (
-                <p className="mt-3 text-xs text-slate-500">{p.warrantyMonths} months warranty</p>
+                <p className="mt-2 text-xs text-slate-500">{p.warrantyMonths} months warranty</p>
               )}
 
               {/* Share */}
-              <div className="mt-4 flex items-center gap-2">
+              <div className="mt-3 flex items-center gap-2">
                 <span className="text-xs font-semibold text-slate-400">Share:</span>
                 <button
                   onClick={() => {
@@ -526,6 +513,18 @@ export default function ProductPage() {
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002-2h2.581a1 1 0 00-.894-1.342l-4.242-4.243A1 1 0 007 2H9a2 2 0 012 2m0 0L8 5m-1.58 6.42L12 12m-3.16 3.16L8 12m-3.16 3.16L8 12m0 0l3.16 3.16M20 12l-3.16-3.16M20 12l3.16 3.16M20 12l3.16-3.16M20 12l-3.16 3.16" /></svg>
                 </button>
               </div>
+            </div>
+
+            {/* Quick Overview */}
+            <div>
+              <h3 className="text-sm font-bold text-slate-900 mb-2">Quick Overview</h3>
+              <ul className="list-disc list-inside text-sm text-slate-600 space-y-1">
+                {Object.entries(p.specs || {}).slice(0, 8).map(([k, v]) => (
+                  <li key={k} className="whitespace-pre-line">
+                    <span className="font-semibold text-slate-900">{k}:</span> {v}
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
         </div>

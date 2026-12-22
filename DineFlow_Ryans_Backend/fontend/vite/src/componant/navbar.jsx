@@ -280,7 +280,7 @@ const Navbar = () => {
   return (
     <header className="w-full shadow-md sticky top-0 z-50">
       {/* ১. Top Header Bar */}
-      <div className="bg-[#0b132b] border-b border-slate-800 text-slate-300 text-xs py-1 px-4 sm:px-8">
+      <div className="bg-[#0b132b] border-b border-slate-800 text-slate-300 text-xs py-0.5 px-4 sm:px-6">
         <div className="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-y-2">
           <div className="flex items-center">
             <a href="tel:123456" className="flex items-center gap-2 hover:text-white transition-colors">
@@ -310,7 +310,7 @@ const Navbar = () => {
       </div>
 
       {/* ২. Main Navbar */}
-      <div className="bg-[#0b132b] text-white py-1.5 px-4 sm:px-8">
+      <div className="bg-[#0b132b] text-white py-1 px-4 sm:px-6">
         <div className="max-w-7xl mx-auto flex min-w-0 items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-3">
             <button
@@ -425,7 +425,7 @@ const Navbar = () => {
         </div>
 
         {/* Mobile search bar */}
-        <div className="mt-1.5 block md:hidden">
+        <div className="mt-1 block md:hidden">
           <form onSubmit={handleSearch} className="relative flex items-center">
             <input type="text" placeholder="Enter Your Keyword..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="w-full h-8 bg-white text-slate-800 placeholder-slate-400 text-sm rounded-l-md pl-3 pr-4 focus:outline-none" />
             <button type="submit" className="h-8 bg-emerald-500 text-white px-4 rounded-r-md flex items-center justify-center">
@@ -435,7 +435,7 @@ const Navbar = () => {
         </div>
 
         {/* Desktop nav row + mega menu panel */}
-        <div className="mt-1.5 hidden lg:block group relative" onMouseEnter={clearClose} onMouseLeave={scheduleClose}>
+        <div className="mt-1 hidden lg:block group relative" onMouseEnter={clearClose} onMouseLeave={scheduleClose}>
           <nav aria-label="Product categories" className="flex min-w-0 flex-nowrap items-center justify-between gap-0 overflow-x-auto whitespace-nowrap scrollbar-hide text-xs font-bold">
             <Link to="/" aria-label="Home" title="Home" className="shrink-0 rounded px-0.5 py-0.5 text-slate-300 hover:text-white">
               <HomeIcon className="h-4 w-4" />
