@@ -351,10 +351,13 @@ router.delete("/reviews/:id", AUTH, reviewController.deleteReview);
 
 // ==================== PRODUCT Q&A ====================
 router.get("/questions/product/:productId", cacheMiddleware, qnaController.getProductQuestions);
-router.post("/questions", optionalAUTH, qnaController.askQuestion);
-router.get("/questions/admin/all", AUTH, requirePermission("product.view"), qnaController.listAll);
-router.patch("/questions/:id/answer", AUTH, requirePermission("product.publish"), qnaController.answer);
-router.delete("/questions/:id", AUTH, requirePermission("product.publish"), qnaController.remove);
+router.post("/questions", AUTH, qnaController.askQuestion);
+router.get("/questions/admin/all", AUTH, requirePermission(["qa.answer", "qa.moderate"]), qnaController.listAll);
+router.get("/questions/my", AUTH, qnaController.getMyQuestions);
+router.patch("/questions/:id/answer", AUTH, requirePermission("qa.answer"), qnaController.answer);
+router.patch("/questions/:id/hide", AUTH, requirePermission("qa.moderate"), qnaController.hideQuestion);
+router.delete("/questions/:id", AUTH, requirePermission(["qa.answer", "qa.moderate"]), qnaController.remove);
+router.post("/questions/:id/helpful", AUTH, qnaController.toggleHelpful);
 
 // ==================== COUPONS ====================
 router.post("/coupons/validate", optionalAUTH, couponController.validate);

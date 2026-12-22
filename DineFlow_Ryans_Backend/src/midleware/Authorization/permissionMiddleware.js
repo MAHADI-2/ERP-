@@ -47,6 +47,7 @@ export const MATRIX_PERMISSION_CODES = [
   "team.manage", "team.remind", "team.reassign", "team.view",
   "work.assign", "work.escalate", "work.reassign",
   "ticket.assign", "ticket.close", "ticket.manage", "ticket.view",
+  "qa.answer", "qa.moderate",
   "warehouse.view",
   "warranty.manage", "warranty.view",
 ];
@@ -80,6 +81,7 @@ export const MATRIX_ROLE_PERMISSION_MAP = {
     "work.assign", "work.escalate", "work.reassign",
     "ticket.assign", "ticket.close", "ticket.manage", "ticket.view",
     "audit.view",
+    "qa.answer", "qa.moderate",
     "warehouse.view",
     "warranty.manage", "warranty.view",
   ],
@@ -104,6 +106,7 @@ export const MATRIX_ROLE_PERMISSION_MAP = {
     "employee.invite",
     "team.manage", "team.remind", "team.reassign", "team.view",
     "work.assign", "work.escalate", "work.reassign",
+    "qa.answer", "qa.moderate",
   ],
   // BRANCH_MANAGER - scoped to own branch (frozen Q2, Q3, Q7)
   "branch-manager": [
@@ -167,6 +170,7 @@ export const MATRIX_ROLE_PERMISSION_MAP = {
     "coupon.view", "expense.view", "supplier.view",
     "work.escalate",
     "production.view", "production.manage",
+    "qa.answer", "qa.moderate",
   ],
   // PROCUREMENT_MANAGER - PR/PO/GRN/supplier
   "procurement-manager": [
@@ -231,6 +235,7 @@ export const MATRIX_ROLE_PERMISSION_MAP = {
     "coupon.view",
     "reports.view",
     "work.escalate",
+    "qa.answer", "qa.moderate",
   ],
   // MARKETING_MANAGER - campaigns/coupons
   "marketing-manager": [
@@ -282,6 +287,7 @@ export const MATRIX_ROLE_PERMISSION_MAP = {
     "ticket.view", "ticket.assign", "ticket.close",
     "reports.view",
     "work.escalate",
+    "qa.answer", "qa.moderate",
   ],
   // DELIVERY_COORDINATOR - deliveries + COD collection handoff
   "delivery-coordinator": [

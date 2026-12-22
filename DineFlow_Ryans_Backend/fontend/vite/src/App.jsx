@@ -80,6 +80,7 @@ const CustomerFollowUp = lazy(() => import("./page/staff/CustomerFollowUp"));
 const DeliveryFollowUp = lazy(() => import("./page/staff/DeliveryFollowUp"));
 const DispatchAssignments = lazy(() => import("./page/staff/DispatchAssignments"));
 const SupportDesk = lazy(() => import("./page/staff/SupportDesk"));
+const ProductQuestions = lazy(() => import("./page/staff/ProductQuestions"));
 const CoreCommercialWorkspace = lazy(() => import("./page/staff/CoreCommercialWorkspace"));
 const PosRegister = lazy(() => import("./page/staff/PosRegister"));
 
@@ -282,6 +283,7 @@ const App = () => {
         <Route path="/staff/coupons" element={<ResourceListPage />} />
         <Route path="/staff/customers" element={<AdminCustomers />} />
         <Route path="/staff/support-tickets" element={<SupportDesk />} />
+        <Route path="/staff/product-questions" element={<ProductQuestions />} />
         <Route path="/staff/commercial-documents" element={<CoreCommercialWorkspace />} />
         <Route path="/staff/serialized-items" element={<CoreCommercialWorkspace />} />
         <Route path="/staff/pos" element={<PosRegister />} />

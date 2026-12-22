@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import API from "../services/api";
 import { useAuth } from "../context/AuthContext";
-import { User, UserCircle, RefreshCw, Upload, Mail, Phone, Trash2, MapPin, Building2 } from "lucide-react";
+import { User, UserCircle, RefreshCw, Upload, Mail, Phone, Trash2, MapPin, Building2, MessageCircle, Clock } from "lucide-react";
 import Toast from "../componant/product/Toast";
 
 const resolveImage = (url) => {
@@ -38,6 +38,9 @@ export default function ProfilePage() {
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState({ id: "", label: "Home", division: "", district: "", address: "" });
 
+  const [myQuestions, setMyQuestions] = useState([]);
+  const [myQuestionsLoading, setMyQuestionsLoading] = useState(false);
+
   const showToast = (msg, type = "success") => {
     setToast({ msg, type });
     setTimeout(() => setToast(null), 4000);
@@ -64,13 +67,27 @@ export default function ProfilePage() {
     }
   }, [applyUser]);
 
+  const fetchMyQuestions = useCallback(async () => {
+    if (!authToken) return;
+    setMyQuestionsLoading(true);
+    try {
+      const res = await API.get("/questions/my");
+      setMyQuestions(res.data.questions || []);
+    } catch {
+      setMyQuestions([]);
+    } finally {
+      setMyQuestionsLoading(false);
+    }
+  }, [authToken]);
+
   useEffect(() => {
     if (!authToken) {
       navigate("/login");
       return;
     }
     fetchMe();
-  }, [authToken, navigate, fetchMe]);
+    fetchMyQuestions();
+  }, [authToken, navigate, fetchMe, fetchMyQuestions]);
 
   const handleUpdate = async (event) => {
     event.preventDefault();
@@ -257,6 +274,61 @@ export default function ProfilePage() {
           <button onClick={() => { logout(); navigate("/login"); }} className="inline-flex items-center justify-center gap-2 rounded-xl border border-rose-200 px-4 py-2.5 text-sm font-semibold text-rose-600 transition hover:bg-rose-50">
             <Trash2 className="h-4 w-4" /> Sign out
           </button>
+        </section>
+
+        {/* My Questions */}
+        <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <MessageCircle className="h-5 w-5 text-emerald-600" />
+              <h2 className="text-lg font-bold text-slate-900">My Questions</h2>
+            </div>
+            <span className={`text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-100`}>
+              {myQuestions.length}
+            </span>
+          </div>
+          {myQuestionsLoading && (
+            <p className="text-center py-6 text-sm text-slate-500">
+              <RefreshCw className="w-4 h-4 mr-2 animate-spin" /> Loading your questions…
+            </p>
+          )}
+          {!myQuestionsLoading && myQuestions.length === 0 && (
+            <p className="text-center py-6 text-sm text-slate-500">You haven't asked any questions yet.</p>
+          )}
+          {!myQuestionsLoading && myQuestions.length > 0 && (
+            <div className="space-y-3">
+              {myQuestions.map((q) => {
+                const statusLabel = { pending: "Pending", answered: "Answered", hidden: "Hidden" }[q.status] || q.status;
+                return (
+                  <div key={q._id} className="border border-slate-200 rounded-lg p-3 bg-white">
+                    <div className="flex items-start justify-between gap-2 mb-1">
+                      <div>
+                        <p className="text-sm font-semibold text-slate-800 whitespace-pre-line break-words">{q.question}</p>
+                        <p className="text-xs text-slate-500 mt-1">
+                          {q.product && typeof q.product === "object" ? q.product.name : "Product"}{" "}
+                          <span className="text-slate-400">•</span>{" "}
+                          {new Date(q.createdAt).toLocaleDateString()}
+                        </p>
+                      </div>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                        q.status === "answered" ? "bg-emerald-50 text-emerald-700 border-emerald-100" :
+                        q.status === "hidden" ? "bg-rose-50 text-rose-700 border-rose-100" :
+                        "bg-amber-50 text-amber-700 border-amber-100"
+                      }`}>
+                        {statusLabel}
+                      </span>
+                    </div>
+                    {q.answer && (
+                      <div className="mt-2 pt-2 border-t border-slate-100">
+                        <p className="text-xs font-bold text-emerald-600 uppercase mb-1">Answered by ECOM Support</p>
+                        <p className="text-sm text-emerald-800 bg-emerald-50 rounded p-2 whitespace-pre-line break-words">{q.answer}</p>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </section>
       </div>
     </main>

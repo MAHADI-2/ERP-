@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-// Product page "QUESTION & ANSWER" tab (ECOM: name + question, answered by the shop)
+// Product page "QUESTION & ANSWER" tab (ECOM: name + question, answered by staff)
 const questionSchema = new mongoose.Schema(
   {
     product: { type: mongoose.Schema.Types.ObjectId, ref: "Product", required: true, index: true },
@@ -10,10 +10,14 @@ const questionSchema = new mongoose.Schema(
     answer: { type: String, default: "" },
     answeredBy: { type: String, default: "" },
     answeredAt: Date,
-    // only answered questions are shown publicly
+    status: { type: String, enum: ["pending", "answered", "hidden"], default: "pending", index: true },
     isPublished: { type: Boolean, default: false },
+    helpfulVotes: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
   },
   { timestamps: true }
 );
+
+questionSchema.index({ product: 1, status: 1 });
+questionSchema.index({ user: 1, createdAt: -1 });
 
 export default mongoose.model("ProductQuestion", questionSchema);

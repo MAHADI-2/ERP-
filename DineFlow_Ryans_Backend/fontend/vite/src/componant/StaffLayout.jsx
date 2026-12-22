@@ -6,7 +6,7 @@ import {
   Banknote, Mail, Phone, User, Receipt, Ticket,   UserCircle, Headphones, Megaphone,
   FileText, Activity, BarChart, GitBranch, Sliders, ClipboardList, Box, MapPin,
   Target, Lock, Book, Barcode, Share2, LogOut, Bell, Search, Menu, X, ChevronRight,
-  Clock3, Home,
+  Clock3, Home, MessageCircle,
 } from "lucide-react";
 import API from "../services/api";
 import { useAuth } from "../context/AuthContext";
@@ -19,7 +19,7 @@ const ICONS = {
   Banknote, Mail, Phone, User, Receipt, Ticket, UserCircle, Headphones, Megaphone,
   FileText, Activity, BarChart, GitBranch, Sliders, ClipboardList, Box, MapPin,
   Target, Lock, Book, Barcode, Share2,
-  Clock3, Home,
+  Clock3, Home, MessageCircle,
 };
 const resolveIcon = (name) => ICONS[name] || Package;
 
@@ -35,6 +35,7 @@ const StaffLayout = () => {
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [notifLoading, setNotifLoading] = useState(false);
+  const [pendingQaCount, setPendingQaCount] = useState(0);
   const [searchText, setSearchText] = useState("");
   const [notifPulse, setNotifPulse] = useState(false);
   const sseRef = useRef(null);
@@ -87,9 +88,24 @@ const StaffLayout = () => {
     }
   }, []);
 
+  const loadPendingQaCount = useCallback(async () => {
+    const hasQaPerm = permissions && (permissions.includes("qa.answer") || permissions.includes("qa.moderate"));
+    if (!hasQaPerm) { setPendingQaCount(0); return; }
+    try {
+      const res = await API.get("/questions/admin/all?status=pending&limit=1");
+      setPendingQaCount(res.data?.pendingCount || 0);
+    } catch {
+      setPendingQaCount(0);
+    }
+  }, [permissions]);
+
   useEffect(() => {
     if (userInfo && isStaff) loadNotifications();
   }, [userInfo, isStaff, loadNotifications]);
+
+  useEffect(() => {
+    if (userInfo && isStaff) loadPendingQaCount();
+  }, [userInfo, isStaff, loadPendingQaCount]);
 
   /* ──────────────── SSE real-time notifications ──────────────── */
   const baseUrl = import.meta.env.VITE_API_BASE_URL || "";
@@ -272,6 +288,7 @@ const StaffLayout = () => {
               {menu.map((item, index) => {
                 const Icon = resolveIcon(item.icon);
                 const active = isActive(item.route);
+                const badge = item.route === "/staff/product-questions" ? pendingQaCount : null;
                 return (
                   <div key={item.route}>
                     {item.group && menu[index - 1]?.group !== item.group && (
@@ -288,10 +305,28 @@ const StaffLayout = () => {
                     >
                       <Icon className="w-5 h-5" />
                       {item.label}
+                      {badge && badge > 0 && (
+                        <span className="ml-auto px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500 text-white">{badge}</span>
+                      )}
                     </Link>
                   </div>
                 );
               })}
+              {permissions && (permissions.includes("qa.answer") || permissions.includes("qa.moderate")) && !menu.some((m) => m.route === "/staff/product-questions") && (
+                <div>
+                  <Link
+                    to="/staff/product-questions"
+                    onClick={() => setSidebarOpen(false)}
+                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition text-slate-600 hover:bg-slate-100 hover:text-slate-900 border-transparent"
+                  >
+                    <MessageCircle className="w-5 h-5" />
+                    Product Questions
+                    {pendingQaCount > 0 && (
+                      <span className="ml-auto px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500 text-white">{pendingQaCount}</span>
+                    )}
+                  </Link>
+                </div>
+              )}
               {menu.length === 0 && (
                 <div className="px-3 py-2 text-xs text-slate-400 italic">No menu items assigned to your role.</div>
               )}

@@ -47,6 +47,10 @@ export default function ProductPage() {
   const [questionForm, setQuestionForm] = useState({ name: "", question: "" });
   const [questionSubmitMsg, setQuestionSubmitMsg] = useState(null);
 
+  const [answerForm, setAnswerForm] = useState({ answer: "" });
+  const [answerSubmitMsg, setAnswerSubmitMsg] = useState(null);
+  const [replyingTo, setReplyingTo] = useState(null);
+
   const token = userInfo?.token;
   const { cartCount, wishlistCount, setCart, setWishlist, setCompare } = useLiveStore();
 
@@ -119,6 +123,32 @@ export default function ProductPage() {
       })
       .finally(() => setQuestionsLoading(false));
   }, [product]);
+
+  // Live Q&A updates via SSE
+  useEffect(() => {
+    if (!userInfo?.token) return;
+    const baseUrl = import.meta.env.VITE_API_BASE_URL || "";
+    const wsBase = baseUrl.replace(/\/api\/v1.*$/, "");
+    const url = `${wsBase}/api/v1/notifications/stream?token=${encodeURIComponent(userInfo.token)}`;
+    let es;
+    try {
+      es = new EventSource(url);
+      es.onmessage = (e) => {
+        try {
+          const data = JSON.parse(e.data);
+          if (data.type === "new-question" || data.type === "answer-posted") {
+            // Refresh questions for this product
+            setQuestionsLoading(true);
+            API.get(`/questions/product/${product._id}`)
+              .then((res) => setQuestions(res.data.questions || []))
+              .catch(() => {})
+              .finally(() => setQuestionsLoading(false));
+          }
+        } catch { /* ignore malformed events */ }
+      };
+    } catch { /* SSE not supported */ }
+    return () => { if (es) es.close(); };
+  }, [userInfo?.token, product]);
 
   const handleAddToCart = async () => {
     if (!token) { navigate(`/login?returnTo=/product/${slug}`); return; }
@@ -215,6 +245,57 @@ export default function ProductPage() {
       setQuestionSubmitMsg({ type: "error", text: err.response?.data?.message || err.message || "Failed to submit question" });
     }
   };
+
+  const onChangeAnswerForm = (field, value) => {
+    setAnswerForm((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const onAnswer = async (questionId) => {
+    if (!token) { showToast("Please login first", "info"); return; }
+    if (!answerForm.answer || !answerForm.answer.trim()) { showToast("Answer is required", "error"); return; }
+    setAnswerSubmitMsg(null);
+    try {
+      await API.patch(`/questions/${questionId}/answer`, { answer: answerForm.answer });
+      setAnswerSubmitMsg({ type: "success", text: "Answer posted" });
+      setAnswerForm({ answer: "" });
+      setReplyingTo(null);
+      showToast("Answer posted successfully");
+    } catch (err) {
+      setAnswerSubmitMsg({ type: "error", text: err.response?.data?.message || err.message || "Failed to post answer" });
+    }
+  };
+
+  const onHide = async (questionId) => {
+    if (!token) { showToast("Please login first", "info"); return; }
+    try {
+      await API.patch(`/questions/${questionId}/hide`);
+      showToast("Question hidden");
+    } catch (err) {
+      showToast(err.response?.data?.message || err.message || "Failed to hide question", "error");
+    }
+  };
+
+  const onToggleHelpful = async (questionId) => {
+    if (!token) { showToast("Please login first", "info"); return; }
+    try {
+      await API.post(`/questions/${questionId}/helpful`);
+      showToast("Voted helpful");
+    } catch (err) {
+      showToast(err.response?.data?.message || err.message || "Failed to vote", "error");
+    }
+  };
+
+  const onRetryQuestions = () => {
+    setQuestionsLoading(true);
+    setQuestionsError(null);
+    API.get(`/questions/product/${product._id}`)
+      .then((res) => setQuestions(res.data.questions || []))
+      .catch((err) => setQuestionsError(err.message || "Failed to load questions"))
+      .finally(() => setQuestionsLoading(false));
+  };
+
+  const STAFF_ANSWER_ROLES = ["product-manager", "customer-support-agent", "sales-representative", "admin", "business-owner"];
+  const isStaff = userInfo && STAFF_ANSWER_ROLES.includes(userInfo.role);
 
   const lowestEMI = product?.emiPlans?.length
     ? Math.min(...product.emiPlans.flatMap((b) => b.plans).map((p) => p.monthlyAmount))
@@ -452,8 +533,9 @@ export default function ProductPage() {
         {/* Tabs */}
         <div className="border-b border-slate-200 mb-8">
           <div className="flex border-b border-slate-200 -mb-px">
-            {["specs", "details", "qa", "review"].map((key) => {
-              const label = { specs: "Specifications", details: "Details", qa: "Q&A", review: "Review" }[key];
+    {["specs", "details", "qa", "review"].map((key) => {
+      const answeredCount = questions.filter((q) => q.status === "answered").length;
+      const label = { specs: "Specifications", details: "Details", qa: `Q&A (${answeredCount})`, review: "Review" }[key];
               const active = activeTab === key;
               return (
                 <button
@@ -490,6 +572,16 @@ export default function ProductPage() {
                   questionForm={questionForm}
                   onChangeQuestionForm={onChangeQuestionForm}
                   onSubmitQuestion={onSubmitQuestion}
+                  onAnswer={onAnswer}
+                  onChangeAnswerForm={onChangeAnswerForm}
+                  answerForm={answerForm}
+                  answerSubmitMsg={answerSubmitMsg}
+                  onHide={onHide}
+                  onToggleHelpful={onToggleHelpful}
+                  user={userInfo}
+                  isStaff={isStaff}
+                  tabCount={questions.filter((q) => q.status === "answered").length}
+                  onRetry={onRetryQuestions}
                   token={token}
                 />
               </ErrorBoundary>
