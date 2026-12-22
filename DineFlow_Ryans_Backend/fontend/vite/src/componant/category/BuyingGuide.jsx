@@ -118,7 +118,7 @@ const BuyingGuide = ({ category, categoryName: providedCategoryName }) => {
 
     return (
         <section className="mx-auto mt-8 w-full max-w-4xl space-y-6 px-4 sm:px-6 lg:px-8" aria-labelledby="buying-guide-title">
-            {hasGuide ? (
+            {hasGuide && (
                 <>
                     <header className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-sm">
                         <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-emerald-700">
@@ -340,10 +340,6 @@ const BuyingGuide = ({ category, categoryName: providedCategoryName }) => {
                 Product specifications, included accessories, pricing, and warranty details vary by model; verify them on the product listing.
             </p>
             </>
-            ) : (
-                <div className="mt-6 rounded-xl border border-slate-200 bg-amber-50 p-4 shadow-sm">
-                    <p className="text-sm leading-6 text-amber-800">Buying guide for this category is currently being updated.</p>
-                </div>
             )}
         </section>
     );
