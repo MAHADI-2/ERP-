@@ -465,14 +465,15 @@ const run = async () => {
     let missingOrBroken = 0;
     for (const product of products) {
       const imgs = Array.isArray(product.images) ? product.images : [];
-      const hasValid = imgs.some((i) => typeof i === "string" && i.trim() && i.startsWith("http") && !i.includes("localhost:"));
-      if (!replaceBroken) {
-        if (!hasValid) missingOrBroken++;
-      } else {
-        if (!hasValid) missingOrBroken++;
-      }
+      const hasValidImage = imgs.some((i) => {
+        if (typeof i !== "string" || !i.trim()) return false;
+        if (!i.startsWith("http")) return false;
+        if (isPlaceholderUrl(i)) return false;
+        return true;
+      });
+      if (!hasValidImage) missingOrBroken++;
     }
-    console.log(`Dry run (${target} database): ${products.length} products scanned; ${missingOrBroken} need placeholder (replaceBroken=${replaceBroken}).`);
+    console.log(`Dry run (${target} database): ${products.length} products scanned; ${missingOrBroken} need image (replaceBroken=${replaceBroken}).`);
     console.log("No search API calls, downloads, uploads, or database writes were made.");
     return;
   }
