@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRight, BadgeCheck, CreditCard, Headphones, Truck } from "lucide-react";
 import Hero from "../componant/Hero";
@@ -14,6 +14,7 @@ const catalog = [
         name: "Samsung Galaxy S23 FE 6GB 128GB",
         brand: "Samsung",
         price: 69000,
+        image: "https://image.alza.cz/products/SAMO0253ax/SAMO0253ax.jpg",
         display: "6.4 inch Dynamic AMOLED",
         chip: "Exynos 2200",
         battery: "4500mAh",
@@ -27,6 +28,7 @@ const catalog = [
         name: "Xiaomi Redmi Note 13 Pro 5G 8GB 256GB",
         brand: "Xiaomi",
         price: 45500,
+        image: "https://cdn.nieuwemobiel.nl/products/xiaomi/xiaomi-redmi-note-13-pro-5g-f26f8bb3.webp",
         display: "6.67 inch AMOLED",
         chip: "Snapdragon 7s Gen 2",
         battery: "5100mAh",
@@ -40,6 +42,7 @@ const catalog = [
         name: "Samsung Galaxy A15 8GB 256GB",
         brand: "Samsung",
         price: 27500,
+        image: "https://upload.wikimedia.org/wikipedia/commons/9/94/Samsung_Galaxy_A15_5G_2024_(1).jpg",
         display: "6.5 inch Super AMOLED",
         chip: "MediaTek Helio G99",
         battery: "5000mAh",
@@ -53,6 +56,7 @@ const catalog = [
         name: "Samsung Galaxy S24 8GB 256GB",
         brand: "Samsung",
         price: 109000,
+        image: "https://upload.wikimedia.org/wikipedia/commons/e/e5/Samsung_Galaxy_S24_01.jpg",
         display: "6.2 inch Dynamic AMOLED",
         chip: "Exynos 2400",
         battery: "4000mAh",
@@ -66,6 +70,7 @@ const catalog = [
         name: "Samsung Galaxy A35 5G 8GB 256GB",
         brand: "Samsung",
         price: 50000,
+        image: "https://snr-2019-presskits-production.s3.amazonaws.com/samsung_galaxy_a35_5g_now_available_in_the_us_offering_awesome_mobile_experiences_to_everyone/images/samsung-galaxy-a35-5g-awesomelilac-back.jpg",
         display: "6.6 inch Super AMOLED",
         chip: "Exynos 1380",
         battery: "5000mAh",
@@ -79,6 +84,7 @@ const catalog = [
         name: "iPhone 15 Pro Max 256GB",
         brand: "Apple",
         price: 189000,
+        image: "https://www.apple.com/newsroom/images/2023/09/apple-unveils-iphone-15-pro-and-iphone-15-pro-max/article/Apple-iPhone-15-Pro-lineup-hero-230912_Full-Bleed-Image.jpg.large.jpg",
         display: "6.7 inch OLED",
         chip: "A17 Pro",
         battery: "4422mAh",
@@ -92,6 +98,7 @@ const catalog = [
         name: "OnePlus Nord CE 4 Lite 5G",
         brand: "OnePlus",
         price: 37500,
+        image: "https://cdn.nieuwemobiel.nl/products/oneplus/oneplus-nord-ce4-lite-5g-45757403.webp",
         display: "6.67 inch AMOLED",
         chip: "Snapdragon 695",
         battery: "5500mAh",
@@ -105,6 +112,7 @@ const catalog = [
         name: "Realme C67 8GB 256GB",
         brand: "Realme",
         price: 29500,
+        image: "https://cdn.nieuwemobiel.nl/products/realme/realme-c67-baff0e66.webp",
         display: "6.7 inch LCD",
         chip: "MediaTek Helio G85",
         battery: "5000mAh",
@@ -133,6 +141,19 @@ const ProductPhoneArt = ({ color, accent }) => (
         <div className="absolute inset-x-5 bottom-2 h-4 rounded-full bg-slate-200/80 blur-md" />
     </div>
 );
+
+const ProductImage = ({ src, alt, color, accent }) => {
+    const [failed, setFailed] = useState(false);
+    if (failed || !src) return <ProductPhoneArt color={color} accent={accent} />;
+    return (
+        <img
+            src={src}
+            alt={alt}
+            className="h-44 w-full object-contain p-1"
+            onError={() => setFailed(true)}
+        />
+    );
+};
 
 const HomePage = () => {
     const navigate = useNavigate();
@@ -186,7 +207,7 @@ const HomePage = () => {
                                 to={`/category/${product.category}`}
                                 className="group flex flex-col rounded-2xl border border-slate-200 bg-white p-3 shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
                             >
-                                <ProductPhoneArt color={product.color} accent={product.accent} />
+                                <ProductImage src={product.image} alt={product.name} color={product.color} accent={product.accent} />
                                 <div className="mt-3 flex-1">
                                     <h2 className="line-clamp-2 min-h-[44px] text-base font-bold text-slate-900">{product.name}</h2>
                                     <ul className="mt-2 space-y-1 text-xs text-slate-600">
@@ -258,7 +279,7 @@ const HomePage = () => {
                                 to={`/category/${product.category}`}
                                 className="store-grid-card group block rounded-xl border border-slate-200 bg-white p-3 shadow-sm hover:border-emerald-200 hover:shadow-md sm:p-4"
                             >
-                                <ProductPhoneArt color={product.color} accent={product.accent} />
+                                <ProductImage src={product.image} alt={product.name} color={product.color} accent={product.accent} />
                                 <div className="mt-3">
                                     <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">{product.brand}</p>
                                     <h3 className="mt-1 line-clamp-2 min-h-10 text-sm font-semibold leading-5 text-slate-800">{product.name}</h3>

@@ -523,6 +523,7 @@ if (invokedPath === import.meta.url) {
     .catch((error) => {
       const message = String(error?.message || error).replace(/mongodb(?:\+srv)?:\/\/[^@\s]+@/gi, "mongodb://[redacted]@");
       console.error(`Image fill could not start: ${message}`);
+      console.error(error?.stack);
       process.exitCode = 1;
     })
     .finally(async () => {
