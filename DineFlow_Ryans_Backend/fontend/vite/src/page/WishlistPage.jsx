@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import API from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { useLiveStore } from "../context/LiveStoreContext";
+import ProductImage from "../componant/product/ProductImage";
 import { Heart, Trash2, RefreshCw, ShoppingBag } from "lucide-react";
 import Toast from "../componant/product/Toast";
 
@@ -155,7 +156,14 @@ export default function WishlistPage() {
               return (
                 <div key={p._id} className="bg-white border border-slate-200 rounded-xl p-3 flex flex-col h-full group hover:shadow-md transition">
                   <div className="relative aspect-[4/5] bg-slate-100 rounded-lg overflow-hidden mb-2 flex items-center justify-center">
-                    <img src={img} alt={p.name} className="w-full h-full object-contain" />
+                    <ProductImage
+                      src={img}
+                      alt={p.name}
+                      categorySlug={p.category?.slug || ""}
+                      categoryName={p.category?.name || ""}
+                      width="100%"
+                      height="100%"
+                    />
                     <button
                       onClick={() => toggleRemove(p._id)}
                       disabled={toggling.has(p._id)}

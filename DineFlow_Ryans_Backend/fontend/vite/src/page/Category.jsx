@@ -4,6 +4,7 @@ import { Grid2X2, List, SlidersHorizontal } from "lucide-react";
 import API from "../services/api";
 import CategoryIcon from "../componant/CategoryIcon";
 import ProductActions from "../componant/product/ProductActions";
+import ProductImage from "../componant/product/ProductImage";
 import BuyingGuide from "../componant/category/BuyingGuide";
 import DynamicPriceTable from "../componant/category/DynamicPriceTable";
 
@@ -628,10 +629,13 @@ const Category = () => {
                             >
                                 <div className={`relative ${viewMode === "grid" ? "w-full" : "w-36 shrink-0 sm:w-44"}`}>
                                     {imageOf(p) ? (
-                                        <img
-                                            src={imageOf(p)}
-                                            alt={p.name}
-                                            className={`w-full object-contain ${viewMode === "grid" ? "h-40" : "h-32"}`}
+                                        <ProductImage
+                                          src={imageOf(p)}
+                                          alt={p.name}
+                                          categorySlug={p.category?.slug || ""}
+                                          categoryName={p.category?.name || ""}
+                                          width={viewMode === "grid" ? "100%" : "96"}
+                                          height={viewMode === "grid" ? "160" : "128"}
                                         />
                                     ) : (
                                         <div className={`w-full bg-slate-50 ${viewMode === "grid" ? "h-40" : "h-32"}`} />

@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import API from "../services/api";
 import ProductActions from "./product/ProductActions";
+import ProductImage from "./product/ProductImage";
 
 const Collections = () => {
     const [items, setItems] = useState([]);
@@ -39,7 +40,14 @@ const Collections = () => {
                     >
                         <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-slate-50 p-2">
                             {imageOf(product) && (
-                                <img src={imageOf(product)} alt={product.name} className="h-full w-full object-contain transition duration-300 group-hover:scale-[1.03]" />
+                                <ProductImage
+                                  src={imageOf(product)}
+                                  alt={product.name}
+                                  categorySlug={product.category?.slug || ""}
+                                  categoryName={product.category?.name || ""}
+                                  width="100%"
+                                  height="100%"
+                                />
                             )}
                             <ProductActions productId={product._id} />
                         </div>

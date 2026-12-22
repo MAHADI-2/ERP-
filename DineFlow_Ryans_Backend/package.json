@@ -8,6 +8,7 @@
     "start": "node src/index.js",
     "create-admin": "node scripts/create-admin.js",
     "images:fill": "node scripts/fill-product-images.js",
+    "images:placeholders": "node scripts/generate-product-placeholders.js",
     "backfill:delivered-order-costs": "node scripts/backfill-delivered-order-costs.js",
     "repair:warehouse-branches": "node scripts/repair-warehouse-branch-links.js",
     "backfill:employee-hierarchy": "node scripts/backfill-employee-hierarchy.js",

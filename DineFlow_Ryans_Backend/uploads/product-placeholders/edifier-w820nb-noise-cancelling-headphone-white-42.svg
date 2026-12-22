@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ed5aff"/>
+      <stop offset="100%" stop-color="#d946ef"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-opacity="0.25"/>
+    </filter>
+  </defs>
+  <rect width="800" height="800" rx="40" fill="url(#bg)"/>
+  <rect x="60" y="60" width="680" height="460" rx="28" fill="#ffffff" opacity="0.92" filter="url(#shadow)"/>
+  <g transform="translate(400, 290)">
+    
+        <path d="M -82.5 -15 L -82.5 -75 Q -82.5 -105 -52.5 -105 L 52.5 -105 Q 82.5 -105 82.5 -75 L 82.5 -15" fill="none" stroke="#ffffff" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+        <ellipse cx="-67.5" cy="-90" rx="37.5" ry="27" fill="none" stroke="#ffffff" stroke-width="10"/>
+        <ellipse cx="67.5" cy="-90" rx="37.5" ry="27" fill="none" stroke="#ffffff" stroke-width="10"/>
+      
+  </g>
+  <text x="400" y="600" text-anchor="middle" fill="#c532db" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="700" letter-spacing="0.5">Edifier</text>
+  <text x="400" y="645" text-anchor="middle" fill="#0f172a" font-family="Arial, Helvetica, sans-serif" font-size="27" font-weight="800">Edifier W820NB Noise Cancelli…</text>
+  <text x="400" y="700" text-anchor="middle" fill="#c532db" font-family="Arial, Helvetica, sans-serif" font-size="16" opacity="0.7">Headphone</text>
+</svg>

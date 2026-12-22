@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, RefreshCw, Package, Image as FileImage } from "lucide-react";
 import API from "../services/api";
 import { useAuth } from "../context/AuthContext";
+import ProductImage from "../componant/product/ProductImage";
 
 const moneyFmt = (n) => Number(n || 0).toLocaleString("en-BD");
 const itemId = (value) => String(typeof value === "object" ? value?._id : value);
@@ -200,7 +201,7 @@ export default function ReturnRequestPage() {
                       <div className="flex-1">
                         <div className="flex items-center gap-3">
                           {item.image ? (
-                            <img src={item.image} alt={item.name} className="w-12 h-12 rounded-lg object-cover" />
+                            <ProductImage src={item.image} alt={item.name} width="48" height="48" lazy={false} />
                           ) : (
                             <Package className="w-12 h-12 rounded-lg bg-slate-100 text-slate-400" />
                           )}

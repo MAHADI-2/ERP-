@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import API from "../services/api";
 import { useAuth } from "../context/AuthContext";
+import ProductImage from "../componant/product/ProductImage";
 
 const pcSlots = [
   { key: "cpu", label: "Processor", required: true },
@@ -916,7 +917,7 @@ function SharedBuild({ type, code }) {
         <div className="mt-5 divide-y divide-slate-100">
           {lines.map((item, index) => (
             <div key={`${item.slot}-${item._id || index}`} className="flex items-center gap-3 py-3">
-              {item.image && <img src={getImageUrl(item.image)} alt="" className="h-12 w-12 rounded-lg bg-slate-50 object-contain" />}
+              {item.image && <ProductImage src={getImageUrl(item.image)} alt="" width="48" height="48" lazy={false} />}
               <div className="min-w-0 flex-1">
                 <p className="text-xs uppercase text-slate-400">{item.slot}</p>
                 <p className="truncate text-sm font-semibold text-slate-800">{item.name}</p>

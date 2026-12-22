@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, CalendarDays, Package, Download, RefreshCw, ShoppingBag } from "lucide-react";
 import API from "../services/api";
 import { useAuth } from "../context/AuthContext";
+import ProductImage from "../componant/product/ProductImage";
 
 const money = (amount) => Number(amount || 0).toLocaleString("en-BD");
 const resolveImage = (url) => {
@@ -213,7 +214,16 @@ export default function OrdersPage() {
                     {order.items.map((item, index) => (
                       <div key={`${item.product?._id || item.product}-${index}`} className="flex flex-col gap-4 sm:flex-row sm:items-center">
                         <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-slate-100 bg-slate-50 p-1">
-                          {item.image ? <img src={resolveImage(item.image)} alt={item.name} className="h-full w-full object-contain" /> : <Package className="m-auto h-8 w-8 text-slate-300" />}
+                          {item.image ? (
+                            <ProductImage
+                              src={resolveImage(item.image)}
+                              alt={item.name}
+                              width="80"
+                              height="80"
+                            />
+                          ) : (
+                            <Package className="m-auto h-8 w-8 text-slate-300" />
+                          )}
                         </div>
                         <div className="min-w-0 flex-1">
                           <h2 className="font-semibold text-slate-900">{item.name}</h2>

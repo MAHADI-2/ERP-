@@ -4,6 +4,7 @@ import { Headphones, MessageCircle, PhoneCall, Send, X } from "lucide-react";
 import API from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import CustomerVoiceCall from "./CustomerVoiceCall";
+import ProductImage from "./product/ProductImage";
 
 const getGreeting = () => {
   const hour = Number(new Intl.DateTimeFormat("en-US", {
@@ -224,7 +225,7 @@ export default function CustomerAssistantWidget() {
             </p>
             {entry.products?.length > 0 && <div className="mt-2 space-y-2">
               {entry.products.map((product) => <article key={product.id} className="flex gap-3 rounded-xl border border-slate-200 bg-white p-2.5">
-                {product.image && <img src={product.image} alt={product.name} className="h-16 w-16 shrink-0 rounded-lg bg-slate-100 object-contain" />}
+                {product.image && <ProductImage src={product.image} alt={product.name} width="64" height="64" lazy={false} />}
                 <div className="min-w-0 flex-1">
                   <h3 className="line-clamp-2 text-xs font-semibold text-slate-900">{product.name}</h3>
                   {product.variant && <p className="mt-0.5 text-[11px] text-slate-500">{product.variant}</p>}

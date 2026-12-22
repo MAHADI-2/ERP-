@@ -7,6 +7,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import mongoose from "mongoose";
 import Product from "../src/model/Product.js";
+import Brand from "../src/model/Brand.js";
 
 const SEARCH_URL = "https://google.serper.dev/images";
 const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
@@ -306,6 +307,12 @@ const shortText = (value, maxLength) => {
   return text.length > maxLength ? `${text.slice(0, maxLength - 3)}...` : text;
 };
 
+const makeSlug = (value) =>
+  String(value || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
 const createPlaceholderImage = (product) => {
   const brandName = typeof product.brand === "object" ? product.brand?.name : "";
   const brand = xmlText(shortText(brandName || "Product", 28));
@@ -349,7 +356,8 @@ const fillProductImages = async (product, target, placeholders) => {
 
   let image;
   if (placeholders) {
-    image = createPlaceholderImage(product);
+    const fileName = `${makeSlug(product.slug || product._id)}.svg`;
+    image = { buffer: null, contentType: "image/svg+xml", extension: ".svg", url: `${serverBaseUrl}/uploads/product-placeholders/${fileName}` };
   } else {
     const brandName = typeof product.brand === "object" ? product.brand?.name : "";
     const query = [brandName, product.name].filter(Boolean).join(" ").trim();
@@ -372,7 +380,12 @@ const fillProductImages = async (product, target, placeholders) => {
     if (!image) throw new Error("No search result passed the HTTP and image-content checks.");
   }
 
-  const storedUrl = await storeImage(product._id, image, target, placeholders);
+  let storedUrl;
+  if (image.url) {
+    storedUrl = image.url;
+  } else {
+    storedUrl = await storeImage(product._id, image, target, placeholders);
+  }
   const images = [...new Set([...healthyImages, storedUrl])];
   const update = await Product.updateOne(
     { _id: product._id, __v: product.__v },
@@ -388,8 +401,10 @@ const fillProductImages = async (product, target, placeholders) => {
 const run = async () => {
   const args = process.argv.slice(2);
   const { target, url } = databaseUrlFor(args);
-  const dryRun = args.includes("--dry-run");
+  const dryRun = !args.includes("--run") && !args.includes("--apply") || args.includes("--dry-run");
   const placeholders = args.includes("--placeholders");
+  // Dry-run always uses MONGO_URL (no writes, safe to point at production database)
+  const mongoUrl = dryRun ? process.env.MONGO_URL : url;
   const configuredServerUrl = target === "production" ? process.env.SERVER_URL : process.env.SERVER_URL_TEST;
   serverBaseUrl = new URL(
     configuredServerUrl || `http://localhost:${process.env.PORT || 4000}`,
@@ -400,7 +415,7 @@ const run = async () => {
   if (!dryRun && !placeholders && !String(process.env.IMAGE_ALLOWED_DOMAINS || "").trim()) {
     throw new Error("IMAGE_ALLOWED_DOMAINS must list sources authorized for image reuse.");
   }
-  await mongoose.connect(url);
+  await mongoose.connect(mongoUrl);
 
   const products = await Product.find({})
     .select("name brand images __v")

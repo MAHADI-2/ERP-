@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import API from "../services/api";
 import ProductActions from "../componant/product/ProductActions";
+import ProductImage from "../componant/product/ProductImage";
 
 const BrandPage = () => {
   const { slug } = useParams();
@@ -109,10 +110,11 @@ const BrandPage = () => {
                 className="relative group overflow-hidden border rounded-md p-3 hover:shadow bg-white flex flex-col justify-between"
               >
                 <div className="relative aspect-[4/5] bg-slate-100 rounded-lg overflow-hidden mb-2 flex items-center justify-center">
-                  <img
+                  <ProductImage
                     src={p.images && p.images.length ? p.images[0] : "/no-image.svg"}
                     alt={p.name}
-                    className="w-full h-full object-contain"
+                    width="100%"
+                    height="100%"
                   />
                   <ProductActions productId={p._id} />
                 </div>

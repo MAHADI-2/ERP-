@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import API from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
+import ProductImage from "./ProductImage";
 
 const formatPrice = (price) =>
   Number.isFinite(Number(price)) ? `Tk ${Number(price).toLocaleString("en-US")}` : "Price unavailable";
@@ -126,10 +127,12 @@ export default function ProductQuickView({ productId, onClose }) {
                 ))}
               </div>
               <div className="relative flex min-h-64 items-center justify-center">
-                <img
+                <ProductImage
                   src={images[activeImage] || images[0]}
                   alt={product.name}
-                  className="max-h-[320px] w-full object-contain"
+                  width="100%"
+                  height="320px"
+                  lazy={false}
                 />
                 {images.length > 1 && (
                   <>

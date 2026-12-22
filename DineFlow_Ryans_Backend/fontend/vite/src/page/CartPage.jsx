@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import API from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { useLiveStore } from "../context/LiveStoreContext";
+import ProductImage from "../componant/product/ProductImage";
 import { ShoppingBag, Trash2, Minus, Plus, RefreshCw, AlertTriangle } from "lucide-react";
 import Toast from "../componant/product/Toast";
 
@@ -178,7 +179,14 @@ export default function CartPage() {
                       <tr key={`${item.product}-${item.productVariant || ""}`} className="group">
                         <td className="px-6 py-4">
                           <div className="flex items-center gap-4">
-                            <img src={resolveImage(item.image)} alt={item.name} className="w-16 h-20 object-contain rounded-lg bg-slate-100" />
+                            <ProductImage
+                              src={resolveImage(item.image)}
+                              alt={item.name}
+                              categorySlug={item.categorySlug || ""}
+                              categoryName={item.categoryName || ""}
+                              width="96"
+                              height="120"
+                            />
                             <div>
                               <p className="font-medium text-slate-900">{item.name}</p>
                               {item.outOfStock && <p className="text-xs text-red-600 font-medium">Out of stock</p>}
